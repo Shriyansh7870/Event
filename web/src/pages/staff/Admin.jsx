@@ -2,7 +2,7 @@
 // Tab bodies live in ./admin/* (Bulk lives in ./bulk/* and is lazy-loaded, kept mounted once opened).
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { BarChart3, Download, FileSpreadsheet, ScanLine, ShieldPlus, UserCheck, UserPlus, Users, XCircle } from 'lucide-react';
+import { BarChart3, Download, FileSpreadsheet, ScanLine, ShieldPlus, UserCheck, UserPlus, UserX, Users, XCircle } from 'lucide-react';
 import { api, ApiError, staffSession } from '../../lib/api.js';
 import { Button, Spinner } from '../../components/ui.jsx';
 import { useOnline } from './shared.jsx';
@@ -12,11 +12,13 @@ import Overview from './admin/Overview.jsx';
 import Attendees from './admin/Attendees.jsx';
 import Checkins from './admin/Checkins.jsx';
 import StaffTab from './admin/StaffTab.jsx';
+import NotAttending from './admin/NotAttending.jsx';
 
 const GROUPS = [
   { label: 'Event', items: [
     { id: 'overview', label: 'Overview', icon: BarChart3 },
     { id: 'attendees', label: 'Attendees', icon: Users },
+    { id: 'declined', label: 'Not attending', icon: UserX },
     { id: 'checkins', label: 'Check-ins', icon: UserCheck },
   ] },
   { label: 'Manage', items: [
@@ -130,6 +132,7 @@ function Dashboard({ session }) {
 
   const badges = {
     attendees: stats && { value: stats.totalUsers },
+    declined: stats && { value: stats.notAttending ?? 0 },
     checkins: stats && (stats.duplicates > 0 ? { value: stats.duplicates, tone: 'warn' } : { value: stats.checkedIn }),
   };
 
@@ -167,6 +170,7 @@ function Dashboard({ session }) {
             {tab === 'attendees' && (
               <Attendees call={call} stats={stats} onChanged={loadStats} exportCsv={exportCsv} exporting={exporting} exportError={exportError} />
             )}
+            {tab === 'declined' && <NotAttending call={call} />}
             {tab === 'checkins' && <Checkins stats={stats} call={call} />}
             {tab === 'staff' && <StaffTab call={call} focusSignal={staffFocus} />}
             {bulkOpened && (

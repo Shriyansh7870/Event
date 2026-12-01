@@ -63,6 +63,8 @@ function VerifyScreen({ session }) {
       return { kind: 'unlisted', person: { id: token.sub, fullName: token.name, code: token.code } };
     }
     if (user.status === 'cancelled') return { kind: 'cancelled', person: user };
+    if (user.approval === 'rejected') return { kind: 'rejected', person: user };
+    if (user.approval === 'pending') return { kind: 'unapproved', person: user };
     const first = await firstCheckinFor(user.id);
     if (first) return { kind: 'already', person: user, first };
     if (user.checkedIn) return { kind: 'already', person: user, first: { scannedAt: user.checkedInAt } };
@@ -332,11 +334,14 @@ function SetupCard({ online, sync }) {
 }
 
 // ---------- result sheet ----------
+const approved = (u) => !u.approval || u.approval === 'approved'; // older cached lists have no approval field
 const KINDS = {
   valid: { title: 'Valid pass', icon: Check, bg: 'bg-success-600', fg: 'text-white' },
   unlisted: { title: 'Valid pass', icon: ShieldCheck, bg: 'bg-brand-700', fg: 'text-white' },
   already: { title: 'Already checked in', icon: AlertTriangle, bg: 'bg-warn-500', fg: 'text-ink-900' },
   cancelled: { title: 'Pass cancelled', icon: Ban, bg: 'bg-danger-600', fg: 'text-white' },
+  rejected: { title: 'Registration rejected', icon: Ban, bg: 'bg-danger-600', fg: 'text-white' },
+  unapproved: { title: 'Not approved yet', icon: AlertTriangle, bg: 'bg-warn-500', fg: 'text-ink-900' },
   invalid: { title: 'Invalid pass', icon: XCircle, bg: 'bg-danger-600', fg: 'text-white' },
   notfound: { title: 'Code not found', icon: SearchX, bg: 'bg-danger-600', fg: 'text-white' },
 };
@@ -348,7 +353,7 @@ function ResultSheet({ result, onClose, onConfirm, busy, userCount }) {
   const primaryRef = useRef(null);
   const family = useLiveQuery(() => familyOf(p), [p?.id], []);
   const [picked, setPicked] = useState(() => new Set());
-  const chosen = family.filter((m) => picked.has(m.id) && !m.first && m.status === 'active');
+  const chosen = family.filter((m) => picked.has(m.id) && !m.first && m.status === 'active' && approved(m));
   const toggle = (id) => setPicked((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
 
   useEffect(() => {
@@ -363,6 +368,8 @@ function ResultSheet({ result, onClose, onConfirm, busy, userCount }) {
   if (result.kind === 'unlisted') subtitle = 'Signature verified · not in downloaded list (registered recently)';
   if (result.kind === 'already') subtitle = 'This person has already entered';
   if (result.kind === 'cancelled') subtitle = 'Do not admit. Send to the help desk.';
+  if (result.kind === 'rejected') subtitle = 'Do not admit. This registration was rejected.';
+  if (result.kind === 'unapproved') subtitle = 'Waiting for admin approval. Send to the help desk, or sync after it is approved.';
   if (result.kind === 'invalid') subtitle = reasonText[result.reason] || 'This QR code could not be verified.';
   if (result.kind === 'notfound') subtitle = `No attendee with code ${result.code} among ${userCount.toLocaleString()} downloaded. Check the code or sync.`;
 
@@ -398,12 +405,12 @@ function ResultSheet({ result, onClose, onConfirm, busy, userCount }) {
             <fieldset className="mt-4 rounded-2xl ring-1 ring-slate-200 p-3 max-h-44 overflow-y-auto">
               <legend className="px-1 text-sm font-bold">Same family{canAdmit ? ' · tick to check in together' : ''}</legend>
               {family.map((m) => {
-                const open = m.status === 'active' && !m.first;
+                const open = m.status === 'active' && approved(m) && !m.first;
                 return (
                   <label key={m.id} className="flex items-center gap-3 min-h-11 text-sm">
                     {canAdmit && <input type="checkbox" className="size-5 shrink-0" disabled={!open || busy} checked={open && picked.has(m.id)} onChange={() => toggle(m.id)} />}
                     <span className="min-w-0 flex-1 truncate">{m.fullName} <span className="text-ink-500">· {m.relation || 'main registrant'}</span></span>
-                    <Badge tone={m.status === 'cancelled' ? 'danger' : m.first ? 'success' : 'neutral'}>{m.status === 'cancelled' ? 'Cancelled' : m.first ? 'Checked in' : 'Not arrived'}</Badge>
+                    <Badge tone={m.status === 'cancelled' || m.approval === 'rejected' ? 'danger' : m.first ? 'success' : m.approval === 'pending' ? 'warn' : 'neutral'}>{m.status === 'cancelled' ? 'Cancelled' : m.approval === 'rejected' ? 'Rejected' : m.first ? 'Checked in' : m.approval === 'pending' ? 'Not approved' : 'Not arrived'}</Badge>
                   </label>
                 );
               })}

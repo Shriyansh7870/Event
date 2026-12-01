@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import { User, Checkin, Device, Staff } from '../models/index.js';
-import { NAME_COLLATION } from '../models/User.js';
+import { User, Checkin, Device, Staff, NotAttending } from '../models/index.js';
 import { HttpError } from '../lib/errors.js';
 import { toCheckin, toPublicUser } from '../lib/serialize.js';
 import { escapeRegex, normalizePhone } from '../lib/validate.js';
@@ -24,6 +23,9 @@ const toAdminUser = (u, first) => ({
   cancelReason: u.cancellation?.reason ?? null,
   cancelledAt: u.cancellation?.at?.toISOString() ?? null,
   cancelledBy: u.cancellation?.by ?? null,
+  approvalNote: u.approval?.note ?? null,
+  approvedAt: u.approval?.at?.toISOString() ?? null,
+  approvedBy: u.approval?.by ?? null,
 });
 
 const HOUR = 60 * 60 * 1000;
@@ -34,7 +36,7 @@ router.get('/stats', async (_req, res) => {
   startOfToday.setHours(0, 0, 0, 0);
   const windowStart = Math.floor(now / HOUR) * HOUR - 11 * HOUR;
 
-  const [totalUsers, checkedIn, duplicates, registrationsToday, devices, recentRaw, windowRows] = await Promise.all([
+  const [totalUsers, checkedIn, duplicates, registrationsToday, devices, recentRaw, windowRows, awaitingApproval, notAttending] = await Promise.all([
     User.countDocuments(),
     Checkin.countDocuments({ duplicate: false }),
     Checkin.countDocuments({ duplicate: true }),
@@ -42,6 +44,8 @@ router.get('/stats', async (_req, res) => {
     Device.find().sort({ lastSyncAt: -1 }).lean(),
     Checkin.find().sort({ scannedAt: -1 }).limit(10).lean(),
     Checkin.find({ duplicate: false, scannedAt: { $gte: new Date(windowStart) } }, { scannedAt: 1 }).lean(),
+    User.countDocuments({ 'approval.status': 'pending' }),
+    NotAttending.countDocuments(),
   ]);
 
   const recentUsers = await User.find({ _id: { $in: recentRaw.map((c) => c.userId) } }, { fullName: 1, code: 1 }).lean();
@@ -59,6 +63,8 @@ router.get('/stats', async (_req, res) => {
     pending: Math.max(0, totalUsers - checkedIn),
     duplicates,
     registrationsToday,
+    awaitingApproval,
+    notAttending,
     devices: devices.map((d) => ({
       deviceId: d._id,
       deviceName: d.deviceName,
@@ -73,40 +79,58 @@ router.get('/stats', async (_req, res) => {
   });
 });
 
+// One row per registration: the main registrant, with their guests nested in `members`.
+// Searching a guest's name or code finds their registration.
 router.get('/users', async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  const status = ['checked', 'pending'].includes(req.query.status) ? req.query.status : 'all';
+  const status = ['checked', 'pending', 'approval'].includes(req.query.status) ? req.query.status : 'all';
   const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));
 
-  const filter = {};
+  const MAIN = { primaryId: null };
+  // A registration counts as "checked in" once anyone in the family has entered.
+  const checkedUsers = await User.find({ _id: { $in: await Checkin.distinct('userId', { duplicate: false }) } }, { primaryId: 1 }).lean();
+  const familyChecked = [...new Set(checkedUsers.map((u) => String(u.primaryId || u._id)))].map((id) => new mongoose.Types.ObjectId(id));
+
+  const filter = { ...MAIN };
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
-    const or = [{ fullName: rx }, { email: rx }, { code: rx }, { organization: rx }];
+    const or = [{ fullName: rx }, { email: rx }, { code: rx }, { employeeCode: rx }, { organization: rx }];
+    // Codes also match without the dash or prefix: "wq67r8", "TFXWQ67R8".
+    const alnum = search.replace(/[^a-z0-9]/gi, '');
+    if (alnum.length >= 3) or.push({ code: new RegExp(alnum.split('').join('-?'), 'i') });
     const digits = normalizePhone(search);
-    or.push({ primaryName: rx }); // a main registrant's name or phone also finds their guests
-    if (digits.length >= 3) {
-      const phone = new RegExp(digits);
-      or.push({ phone }, { primaryId: { $in: await User.distinct('_id', { phone }) } });
-    }
+    if (digits.length >= 3) or.push({ phone: new RegExp(digits) });
+    const guestOr = [{ fullName: rx }, { code: rx }, ...(alnum.length >= 3 ? [{ code: new RegExp(alnum.split('').join('-?'), 'i') }] : [])];
+    or.push({ _id: { $in: await User.distinct('primaryId', { primaryId: { $ne: null }, $or: guestOr }) } });
     filter.$or = or;
   }
-  if (status !== 'all') {
-    const checkedIds = await Checkin.distinct('userId', { duplicate: false });
-    filter._id = status === 'checked' ? { $in: checkedIds } : { $nin: checkedIds };
+  if (status === 'approval') filter['approval.status'] = 'pending';
+  else if (status === 'checked') filter._id = { $in: familyChecked };
+  else if (status === 'pending') filter._id = { $nin: familyChecked };
+
+  const [total, mains, all, awaiting, checked] = await Promise.all([
+    User.countDocuments(filter),
+    User.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    User.countDocuments(MAIN),
+    User.countDocuments({ ...MAIN, 'approval.status': 'pending' }),
+    User.countDocuments({ ...MAIN, _id: { $in: familyChecked } }),
+  ]);
+  const guests = await User.find({ primaryId: { $in: mains.map((u) => u._id) } }).sort({ memberKey: 1 }).lean();
+  const firsts = await firstCheckinMap([...mains, ...guests].map((u) => u._id));
+  const byPrimary = new Map();
+  for (const g of guests) {
+    const k = String(g.primaryId);
+    if (!byPrimary.has(k)) byPrimary.set(k, []);
+    byPrimary.get(k).push(toAdminUser(g, firsts.get(String(g._id))));
   }
 
-  const [total, users] = await Promise.all([
-    User.countDocuments(filter),
-    User.find(filter).sort({ fullName: 1, _id: 1 }).collation(NAME_COLLATION).skip((page - 1) * limit).limit(limit).lean(),
-  ]);
-  const firsts = await firstCheckinMap(users.map((u) => u._id));
-
   res.json({
-    items: users.map((u) => toAdminUser(u, firsts.get(String(u._id)))),
+    items: mains.map((u) => ({ ...toAdminUser(u, firsts.get(String(u._id))), members: byPrimary.get(String(u._id)) || [] })),
     total,
     page,
     pages: Math.max(1, Math.ceil(total / limit)),
+    counts: { all, approval: awaiting, checked, pending: all - checked },
   });
 });
 
@@ -132,6 +156,66 @@ router.patch('/users/:id', async (req, res) => {
     else await User.updateMany({ primaryId: user._id, 'cancellation.viaPrimary': true }, { $set: { status, cancellation: null } });
   }
   res.json({ user: toAdminUser(user, await firstCheckinFor(user._id)) });
+});
+
+// Full record for the "View" dialog: everything from the registration form, plus check-in and family.
+router.get('/users/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  const user = await User.findById(req.params.id).lean();
+  if (!user) throw new HttpError(404, 'User not found');
+  const rootId = user.primaryId || user._id;
+  const family = await User.find({ $or: [{ _id: rootId }, { primaryId: rootId }], _id: { $ne: user._id } }).sort({ primaryId: 1, memberKey: 1 }).lean();
+  const firsts = await firstCheckinMap([user._id, ...family.map((u) => u._id)]);
+  const first = firsts.get(String(user._id));
+  res.json({
+    user: toAdminUser(user, first),
+    checkin: first ? { ...toCheckin(first), scannedAt: first.scannedAt.toISOString() } : null,
+    updatedAt: user.updatedAt?.toISOString() ?? null,
+    family: family.map((u) => toAdminUser(u, firsts.get(String(u._id)))),
+  });
+});
+
+// Approve or reject a self-registration. A main registrant's decision applies to their guests too.
+router.post('/users/:id/approval', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  const decision = req.body?.decision;
+  if (!['approved', 'rejected'].includes(decision)) throw new HttpError(400, 'decision must be approved or rejected', 'decision');
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().replace(/\s+/g, ' ') : '';
+  if (decision === 'rejected' && note.length < 3) throw new HttpError(400, 'Enter a reason of 3–300 characters', 'note');
+  if (note.length > 300) throw new HttpError(400, 'Keep the note under 300 characters', 'note');
+
+  const current = await User.findById(req.params.id, { primaryId: 1, status: 1 }).lean();
+  if (!current) throw new HttpError(404, 'User not found');
+  if (current.status === 'cancelled') throw new HttpError(409, 'This pass is cancelled');
+  if (decision === 'approved' && current.primaryId) {
+    const primary = await User.findById(current.primaryId, { approval: 1 }).lean();
+    if (primary?.approval && primary.approval.status !== 'approved') throw new HttpError(409, 'Approve the main registrant first');
+  }
+  const approval = { status: decision, note, at: new Date(), by: req.staff?.username || '' };
+  const user = await User.findByIdAndUpdate(req.params.id, { $set: { approval } }, { new: true }).lean();
+  if (!user.primaryId) await User.updateMany({ primaryId: user._id }, { $set: { approval } });
+  res.json({ user: toAdminUser(user, await firstCheckinFor(user._id)) });
+});
+
+// Associates who answered "No" to attending.
+router.get('/not-attending', async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));
+  const filter = {};
+  if (search) {
+    const rx = new RegExp(escapeRegex(search), 'i');
+    const digits = normalizePhone(search);
+    filter.$or = [{ fullName: rx }, { employeeCode: rx }, ...(digits.length >= 3 ? [{ phone: new RegExp(digits) }] : [])];
+  }
+  const [total, rows] = await Promise.all([
+    NotAttending.countDocuments(filter),
+    NotAttending.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+  ]);
+  res.json({
+    items: rows.map((r) => ({ id: String(r._id), employeeCode: r.employeeCode, fullName: r.fullName, phone: r.phone, createdAt: r.createdAt?.toISOString(), updatedAt: r.updatedAt?.toISOString() })),
+    total, page, pages: Math.max(1, Math.ceil(total / limit)),
+  });
 });
 
 router.get('/duplicates', async (_req, res) => {
@@ -161,16 +245,16 @@ const csvCell = (v) => {
 
 router.get('/export.csv', async (_req, res) => {
   const [users, firsts] = await Promise.all([
-    User.find({}, { photo: 0 }).sort({ createdAt: 1 }).lean(),
+    User.find({}, { photo: 0, 'adults.photo': 0, 'kids.photo': 0 }).sort({ createdAt: 1 }).lean(),
     firstCheckinMap(),
   ]);
-  const header = ['code', 'fullName', 'relation', 'mainRegistrant', 'email', 'phone', 'organization', 'status', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy'];
+  const header = ['code', 'employeeCode', 'fullName', 'relation', 'mainRegistrant', 'gender', 'age', 'foodPreference', 'email', 'phone', 'organization', 'transport', 'route', 'landmark', 'notes', 'status', 'approval', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy'];
   const lines = [header.join(',')];
   for (const u of users) {
     const f = firsts.get(String(u._id));
     lines.push(
       [
-        u.code, u.fullName, u.relation, u.primaryName, u.email, u.phone, u.organization, u.status,
+        u.code, u.employeeCode, u.fullName, u.relation, u.primaryName, u.gender, u.age, u.foodPreference, u.email, u.phone, u.organization, u.transport ? (u.transport.required ? 'yes' : 'no') : '', u.transport?.route, u.transport?.landmark, u.notes, u.status, u.approval?.status ?? 'approved',
         u.createdAt?.toISOString(),
         f ? 'yes' : 'no',
         f ? f.scannedAt.toISOString() : '',

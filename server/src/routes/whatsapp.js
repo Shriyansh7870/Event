@@ -15,6 +15,7 @@ async function activeUser(id) {
   const user = mongoose.isValidObjectId(id) ? await User.findById(id).lean() : null;
   if (!user) throw new HttpError(404, 'User not found');
   if (user.status !== 'active') throw new HttpError(409, 'This pass is cancelled');
+  if (user.approval && user.approval.status !== 'approved') throw new HttpError(409, 'Approve this registration before sending the pass');
   return user;
 }
 

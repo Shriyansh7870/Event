@@ -3,11 +3,11 @@ const PASS_KEY = 'qrp.pass';
 const EVENT_KEY = 'qrp.event';
 
 export const passStore = {
-  /** @returns {{ user: object, qrToken: string, savedAt?: number } | null} */
+  /** @returns {{ user: object, qrToken: string | null, savedAt?: number } | null} qrToken is null until approved */
   get() {
     try {
       const v = JSON.parse(localStorage.getItem(PASS_KEY));
-      return v && v.user && v.user.id && v.qrToken ? v : null;
+      return v && v.user && v.user.id ? v : null;
     } catch {
       return null;
     }

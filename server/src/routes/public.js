@@ -1,21 +1,27 @@
 import { Router } from 'express';
-import { User } from '../models/index.js';
+import { User, NotAttending } from '../models/index.js';
 import { HttpError } from '../lib/errors.js';
 import { generateCode } from '../lib/code.js';
-import { validateRegistration, normalizeEmail, normalizePhone } from '../lib/validate.js';
+import { validateRegistration, validateEmployeeRegistration, normalizeEmail, normalizePhone } from '../lib/validate.js';
 import { toPublicUser } from '../lib/serialize.js';
-import { ensureFamily, familyPasses } from '../lib/family.js';
+import { ensureFamily, familyPasses, issuePass } from '../lib/family.js';
 import { firstCheckinFor } from '../lib/checkins.js';
-import { signPass, verifyPass, getKid, getPublicJwk } from '../keys.js';
-import { registerLimiter, lookupLimiter } from '../middleware/rateLimit.js';
+import { verifyPass, getKid, getPublicJwk } from '../keys.js';
+import { registerLimiter, lookupLimiter, statusLimiter } from '../middleware/rateLimit.js';
 import { config } from '../config.js';
 
 const router = Router();
 
 const DUP_MESSAGES = {
   email: 'This email is already registered',
-  phone: 'This phone number is already registered',
+  phone: 'This WhatsApp number is already registered',
+  employeeCode: 'This employee code is already registered',
 };
+
+// Options for the registration form's dropdowns.
+router.get('/form-options', (_req, res) => {
+  res.json({ routes: config.transportRoutes, maxFamily: 5 });
+});
 
 router.get('/health', (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
@@ -26,26 +32,39 @@ router.get('/public-key', (_req, res) => {
 });
 
 router.post('/register', registerLimiter, async (req, res) => {
-  const data = validateRegistration(req.body);
+  // The associate form sends an employee code; the older/simple form (and the mobile app) does not.
+  const employeeForm = req.body?.employeeCode != null;
+  const parsed = employeeForm ? validateEmployeeRegistration(req.body, { routes: config.transportRoutes }) : validateRegistration(req.body);
+  const { attending, ...data } = parsed;
+
+  if (employeeForm && !attending) {
+    // Not attending: keep their answer on record (no pass, no QR).
+    if (await User.exists({ employeeCode: data.employeeCode })) {
+      throw new HttpError(409, 'You are already registered for the event. Contact the organisers to cancel.', 'employeeCode');
+    }
+    await NotAttending.findOneAndUpdate({ employeeCode: data.employeeCode }, { $set: data }, { upsert: true });
+    return res.status(201).json({ notAttending: true, fullName: data.fullName });
+  }
 
   // Friendly pre-check (the unique index below still handles races).
-  const clash = await User.findOne({ $or: [...(data.email ? [{ email: data.email }] : []), { phone: data.phone }] }, { email: 1, phone: 1 }).lean();
+  const clash = await User.findOne({ $or: [...(data.email ? [{ email: data.email }] : []), { phone: data.phone }, ...(data.employeeCode ? [{ employeeCode: data.employeeCode }] : [])] }, { email: 1, phone: 1, employeeCode: 1 }).lean();
   if (clash) {
-    const field = data.email && clash.email === data.email ? 'email' : 'phone';
+    const field = data.employeeCode && clash.employeeCode === data.employeeCode ? 'employeeCode' : data.email && clash.email === data.email ? 'email' : 'phone';
     throw new HttpError(409, DUP_MESSAGES[field], field);
   }
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const user = await User.create({ ...data, code: generateCode() });
+      const user = await User.create({ ...data, code: generateCode(), approval: { status: 'pending' } });
       await ensureFamily(user); // an interrupted run is completed at the next server start
-      const qrToken = await signPass(user);
+      if (data.employeeCode) await NotAttending.deleteOne({ employeeCode: data.employeeCode }); // changed their mind
+      const qrToken = await issuePass(user); // null until an admin approves
       return res.status(201).json({ user: toPublicUser(user.toObject()), qrToken, members: await familyPasses(user._id) });
     } catch (err) {
       if (err?.code !== 11000) throw err;
       const field = Object.keys(err.keyPattern || err.keyValue || {})[0];
       if (field === 'code') continue; // code collision — retry with a new code
-      if (field === 'email' || field === 'phone') throw new HttpError(409, DUP_MESSAGES[field], field);
+      if (field === 'email' || field === 'phone' || field === 'employeeCode') throw new HttpError(409, DUP_MESSAGES[field], field);
       throw err;
     }
   }
@@ -61,7 +80,18 @@ router.post('/pass/lookup', lookupLimiter, async (req, res) => {
 
   const user = await User.findOne({ phone, ...(email ? { email } : { fullName: { $regex: `^${fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }) }).lean();
   if (!user) throw new HttpError(404, 'No pass found for those details');
-  const [first, qrToken] = await Promise.all([firstCheckinFor(user._id), signPass(user)]);
+  const [first, qrToken] = await Promise.all([firstCheckinFor(user._id), issuePass(user)]);
+  res.json({ user: toPublicUser(user, first), qrToken, members: await familyPasses(user._id) });
+});
+
+// The saved pass page polls this until the registration is approved, then gets its QR passes.
+// The registrant's id plus their phone number is the credential.
+router.post('/pass/status', statusLimiter, async (req, res) => {
+  const id = typeof req.body?.id === 'string' ? req.body.id : '';
+  const phone = normalizePhone(req.body?.phone);
+  const user = /^[a-f0-9]{24}$/i.test(id) && phone ? await User.findOne({ _id: id, phone }).lean() : null;
+  if (!user) throw new HttpError(404, 'No pass found for those details');
+  const [first, qrToken] = await Promise.all([firstCheckinFor(user._id), issuePass(user)]);
   res.json({ user: toPublicUser(user, first), qrToken, members: await familyPasses(user._id) });
 });
 
@@ -71,8 +101,8 @@ router.post('/pass/open', lookupLimiter, async (req, res) => {
   const payload = await verifyPass(qrToken).catch(() => null);
   const user = payload ? await User.findById(payload.sub, { photo: 0 }).lean() : null;
   if (!user) throw new HttpError(404, 'This pass link is not valid');
-  const { id, code, fullName, organization, status, checkedIn, checkedInAt, primaryName, relation } = toPublicUser(user, await firstCheckinFor(user._id));
-  res.json({ user: { id, code, fullName, organization, status, checkedIn, checkedInAt, primaryName, relation }, qrToken });
+  const { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation } = toPublicUser(user, await firstCheckinFor(user._id));
+  res.json({ user: { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation }, qrToken });
 });
 
 export default router;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import {
-  Download, Printer, Share2, Check, Sun, WifiOff, CheckCircle2, Search, Trash2, PartyPopper, Ticket, Building2,
+  Download, Printer, Share2, Check, Sun, Hourglass, WifiOff, CheckCircle2, Search, Trash2, PartyPopper, Ticket, Building2,
 } from 'lucide-react';
 import { Button, Card, Badge, Avatar, cx } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
@@ -72,17 +72,21 @@ function NotOnDevice() {
   );
 }
 
+const POLL_MS = 15_000;
+
 export default function Pass() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const pass = useMemo(() => {
+  const initial = useMemo(() => {
     const stored = passStore.get();
     if (stored?.user?.id === id) return stored;
     const fromNav = location.state?.pass;
     if (fromNav?.user?.id === id) return fromNav;
     return null;
   }, [id, location.state]);
+  const [fresh, setFresh] = useState(null);
+  const pass = fresh?.user?.id === id ? fresh : initial;
 
   const [activeId, setActiveId] = useState(id);
   useEffect(() => { setActiveId(id); }, [id]);
@@ -94,6 +98,26 @@ export default function Pass() {
   const [busy, setBusy] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
 
+  // The saved pass is a snapshot. Refresh it when online; while waiting for approval keep checking,
+  // and the QR passes appear (and are saved for offline use) as soon as an admin approves.
+  const ownerId = pass?.user?.id;
+  const ownerPhone = pass?.user?.phone;
+  const waiting = !!pass && pass.user.approval === 'pending';
+  useEffect(() => {
+    if (!ownerId || !ownerPhone) return;
+    const ctrl = new AbortController();
+    const refresh = () => api('/pass/status', { method: 'POST', body: { id: ownerId, phone: ownerPhone }, signal: ctrl.signal })
+      .then((d) => {
+        if (!d?.user || ctrl.signal.aborted) return;
+        if (passStore.get()?.user?.id === d.user.id || !passStore.get()) passStore.set(d);
+        setFresh({ ...d, savedAt: Date.now() });
+      })
+      .catch(() => { /* offline: show the saved state */ });
+    refresh();
+    const t = waiting ? setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, POLL_MS) : null;
+    return () => { ctrl.abort(); clearInterval(t); };
+  }, [ownerId, ownerPhone, waiting]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 2600);
@@ -102,7 +126,11 @@ export default function Pass() {
 
   if (!pass) return <NotOnDevice />;
   const passes = [pass, ...(pass.members || [])];
-  const { user, qrToken } = passes.find((x) => x.user.id === activeId) || pass;
+  const shown = passes.find((x) => x.user.id === activeId) || pass;
+  const { qrToken } = shown;
+  const user = shown.user;
+  const pendingApproval = !qrToken && user.approval !== 'rejected';
+  const rejected = user.approval === 'rejected';
   const checkedIn = !!user.checkedIn;
   const cancelled = user.status === 'cancelled';
   const fileName = `${(user.code || 'qr-pass').toLowerCase()}.png`;
@@ -169,7 +197,7 @@ export default function Pass() {
     <PublicLayout back="/">
       {justRegistered && (
         <Alert tone="success" icon={PartyPopper} title="You're registered!" className="no-print mb-5">
-          {passes.length > 1 ? `${passes.length} QR passes are saved on this phone, one for each person. Show each QR at the entrance.` : 'Your pass is saved on this phone. Show the QR code at the entrance.'}
+          {!pass.qrToken ? 'Your registration is waiting for approval. Keep this page open or come back later: your QR pass will appear here once it is approved.' : passes.length > 1 ? `${passes.length} QR passes are saved on this phone, one for each person. Show each QR at the entrance.` : 'Your pass is saved on this phone. Show the QR code at the entrance.'}
         </Alert>
       )}
 
@@ -180,7 +208,7 @@ export default function Pass() {
             return (
               <button key={x.user.id} type="button" aria-pressed={on} onClick={() => setActiveId(x.user.id)}
                 className={cx('flex items-center gap-2 min-w-0 rounded-xl p-2 text-left ring-1 transition', on ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-slate-200 hover:bg-slate-50')}>
-                <QRCodeSVG value={x.qrToken} size={40} aria-hidden className="shrink-0" />
+                {x.qrToken ? <QRCodeSVG value={x.qrToken} size={40} aria-hidden className="shrink-0" /> : <Hourglass aria-hidden className="size-10 p-2 shrink-0 rounded-lg bg-warn-50 text-warn-600" />}
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-ink-900">{x.user.fullName}</span>
                   <span className="block truncate text-xs capitalize text-ink-500">{x.user.relation || 'You'}</span>
@@ -204,6 +232,10 @@ export default function Pass() {
           <div className="relative mt-3">
             {cancelled ? (
               <Badge tone="danger">Cancelled</Badge>
+            ) : rejected ? (
+              <Badge tone="danger">Registration rejected</Badge>
+            ) : pendingApproval ? (
+              <Badge tone="warn">Awaiting approval</Badge>
             ) : checkedIn ? (
               <Badge tone="success"><CheckCircle2 className="size-3.5" /> Checked in</Badge>
             ) : (
@@ -221,6 +253,17 @@ export default function Pass() {
         </div>
 
         <div className="px-5 pt-6 pb-5">
+          {!qrToken ? (
+            <div role="status" className="mx-auto flex flex-col items-center justify-center gap-3 rounded-2xl bg-warn-50 p-6 text-center ring-1 ring-warn-500/20" style={{ minHeight: qrSize }}>
+              <Hourglass className={cx('size-12 text-warn-600', pendingApproval && 'animate-pulse')} />
+              <p className="text-lg font-bold text-ink-900">{rejected ? 'Registration rejected' : 'Waiting for approval'}</p>
+              <p className="max-w-xs text-sm text-ink-600">
+                {rejected
+                  ? (user.status === 'cancelled' ? 'This pass is cancelled.' : 'This registration was not approved. Please contact the organisers.')
+                  : 'Your registration is being reviewed. Your QR pass will appear here automatically once it is approved.'}
+              </p>
+            </div>
+          ) : (
           <div className="mx-auto w-fit rounded-2xl bg-white p-4 ring-1 ring-slate-200 animate-pop">
             <QRCodeSVG
               value={qrToken}
@@ -230,11 +273,12 @@ export default function Pass() {
               bgColor="#ffffff"
               fgColor="#0f172a"
               title={`QR code for ${user.fullName}`}
-              className={cx('block', cancelled && 'opacity-30')}
+              className={cx('block', (cancelled || rejected) && 'opacity-30')}
             />
           </div>
+          )}
           <p className="mt-3 text-center font-mono text-xl font-bold tracking-[0.12em] text-ink-900 select-all">{user.code}</p>
-          <p className="text-center text-xs text-ink-500">Show this code if the QR can't be scanned</p>
+          <p className="text-center text-xs text-ink-500">{qrToken ? "Show this code if the QR can't be scanned" : 'Registration number'}</p>
         </div>
 
         <div className="mx-5 border-t-2 border-dashed border-slate-200" />
@@ -261,7 +305,7 @@ export default function Pass() {
       </article>
 
       {/* Actions */}
-      <div className="no-print mt-5 grid grid-cols-3 gap-2.5 animate-fade-up [animation-delay:80ms]">
+      {qrToken && <div className="no-print mt-5 grid grid-cols-3 gap-2.5 animate-fade-up [animation-delay:80ms]">
         {[
           { key: 'download', label: 'Save image', icon: Download, onClick: onDownload },
           { key: 'print', label: 'Print', icon: Printer, onClick: () => window.print() },
@@ -278,7 +322,7 @@ export default function Pass() {
             {a.label}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Tips */}
       <section aria-label="Entry tips" className="no-print mt-6 space-y-3 animate-fade-up [animation-delay:140ms]">
@@ -321,7 +365,7 @@ export default function Pass() {
 
       {/* Offscreen high-res QR for PNG export */}
       <div ref={canvasWrapRef} aria-hidden className="pointer-events-none fixed -left-[9999px] top-0 opacity-0">
-        <QRCodeCanvas value={qrToken} size={720} level="M" marginSize={0} bgColor="#ffffff" fgColor="#0f172a" />
+        {qrToken && <QRCodeCanvas value={qrToken} size={720} level="M" marginSize={0} bgColor="#ffffff" fgColor="#0f172a" />}
       </div>
 
       {/* Toast */}

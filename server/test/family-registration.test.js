@@ -41,7 +41,8 @@ test('family registrations, legacy index migration, lookup, and staff passwords'
     // Every guest has their own QR, linked to the main registrant.
     assert.equal(first.body.members.length, 10);
     assert.equal(new Set([first.body, ...first.body.members].map((p) => p.user.code)).size, 11);
-    assert.ok(first.body.members.every((m) => m.user.primaryId === first.body.user.id && m.user.primaryName === 'Family One' && m.qrToken));
+    assert.ok(first.body.members.every((m) => m.user.primaryId === first.body.user.id && m.user.primaryName === 'Family One' && m.qrToken === null));
+    assert.equal(first.body.qrToken, null); // no QR until approved
     assert.equal(first.body.members[5].user.relation, 'child');
     const main = await User.findById(first.body.user.id).lean();
     await Promise.all([ensureFamily(main), ensureFamily(main)]); // repeating never creates extras
@@ -71,7 +72,25 @@ test('family registrations, legacy index migration, lookup, and staff passwords'
     assert.equal((await scan('s2', kid.id)).body.duplicates.length, 1);
     assert.deepEqual((await scan('s3', first.body.user.id)).body.duplicates, []);
     const call = async (path, init = {}) => { const r = await fetch(base + path, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } }); return { status: r.status, body: await r.json() }; };
-    assert.equal((await call('/admin/users?search=9876543210')).body.total, 11);
+    const fam = (await call('/admin/users?search=9876543210')).body;
+    assert.deepEqual([fam.total, fam.items[0].members.length], [1, 10]); // one row, guests nested
+    assert.equal((await call(`/admin/users?search=${kid.code}`)).body.items[0].id, first.body.user.id); // a guest's code finds the family
+    // New registrations wait for approval; the guest can't be approved before the main registrant, and the decision cascades.
+    const approve = (id, body) => call(`/admin/users/${id}/approval`, { method: 'POST', body: JSON.stringify(body) });
+    assert.equal(kid.approval, 'pending');
+    assert.equal((await call(`/admin/users/${kid.id}/whatsapp`)).status, 409);
+    assert.equal((await approve(kid.id, { decision: 'approved' })).status, 409);
+    assert.equal((await approve(first.body.user.id, { decision: 'rejected' })).status, 400); // reason required
+    const waiting = (await call('/admin/users?status=approval')).body.total;
+    assert.ok(waiting >= 1);
+    assert.equal((await call('/admin/users?search=' + first.body.user.code.replace('-', '').toLowerCase())).body.total, 1);
+    const ok = await approve(first.body.user.id, { decision: 'approved', note: 'Checked' });
+    assert.deepEqual([ok.status, ok.body.user.approval, ok.body.user.approvedBy], [200, 'approved', 'admin']);
+    assert.equal((await call('/admin/users?status=approval')).body.total, waiting - 1);
+    const status = async (body) => { const r = await fetch(base + '/pass/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
+    assert.equal((await status({ id: first.body.user.id, phone: '9999999999' })).status, 404);
+    const approvedPass = (await status({ id: first.body.user.id, phone: '9876543210' })).body;
+    assert.ok(approvedPass.qrToken && approvedPass.members.length === 10 && approvedPass.members.every((m) => m.qrToken));
     const wa = (await call(`/admin/users/${kid.id}/whatsapp`)).body;
     assert.equal(wa.to, '919876543210');
     assert.equal(wa.family.length, 11);

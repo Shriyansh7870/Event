@@ -17,6 +17,8 @@ export const config = {
   corsOrigin: (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean),
   trustProxy: (process.env.TRUST_PROXY || '').trim(),
   seedDemo: int(process.env.SEED_DEMO, 0),
+  // Transport routes for the registration form's dropdown (comma-separated).
+  transportRoutes: (process.env.TRANSPORT_ROUTES || 'Route 1,Route 2,Route 3,Route 4,Route 5').split(',').map((s) => s.trim()).filter(Boolean),
   publicAppUrl: (process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, ''),
   whatsapp: {
     token: (process.env.WHATSAPP_TOKEN || '').trim(),

@@ -48,4 +48,84 @@ export function validateRegistration(body = {}, { requireEmail = false } = {}) {
   return { fullName, ...(email ? { email } : {}), phone, organization, photo, ...family };
 }
 
+const text = (v) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
+const yesNo = (v, field, label) => {
+  if (v === true || v === 'yes') return true;
+  if (v === false || v === 'no') return false;
+  throw new HttpError(400, `Select Yes or No for “${label}”`, field);
+};
+const food = (v, field) => {
+  if (v === 'veg' || v === 'nonveg') return v;
+  throw new HttpError(400, 'Select a food preference', field);
+};
+function photoOf(v, field, required, label) {
+  if (v == null || v === '') {
+    if (required) throw new HttpError(400, `Add a photo for ${label}`, field);
+    return null;
+  }
+  if (typeof v !== 'string' || !PHOTO_RE.test(v)) throw new HttpError(400, 'Photo must be a JPG, PNG or WebP image', field);
+  if (v.length > MAX_PHOTO_CHARS) throw new HttpError(400, 'Photo is too large', field);
+  return v;
+}
+export const FAMILY_RELATIONS = ['spouse', 'father', 'mother', 'child'];
+export const MAX_FAMILY = 5;
+
+/**
+ * Associate (employee) registration form.
+ * Returns { attending: false, employeeCode, fullName, phone } or the full attending registration.
+ */
+export function validateEmployeeRegistration(body = {}, { routes = [] } = {}) {
+  const employeeCode = text(body.employeeCode).toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9/_-]{1,19}$/.test(employeeCode)) throw new HttpError(400, 'Enter your employee code (2–20 letters or numbers)', 'employeeCode');
+  const fullName = text(body.fullName);
+  if (fullName.length < 2 || fullName.length > 80) throw new HttpError(400, 'Name must be 2–80 characters', 'fullName');
+  const phone = normalizePhone(body.phone);
+  if (phone.length < 10 || phone.length > 15) throw new HttpError(400, 'Enter a valid WhatsApp number (10–15 digits)', 'phone');
+  const attending = yesNo(body.attending, 'attending', 'Are you willing to attend?');
+  if (!attending) return { attending, employeeCode, fullName, phone };
+
+  const foodPreference = food(body.foodPreference, 'foodPreference');
+  const photo = photoOf(body.photo, 'photo', true, 'yourself');
+  const withFamily = yesNo(body.withFamily, 'withFamily', 'Are you coming with your family?');
+
+  const adults = [];
+  const kids = [];
+  if (withFamily) {
+    const members = Array.isArray(body.family) ? body.family : [];
+    if (!members.length) throw new HttpError(400, 'Add at least one family member, or choose “No”', 'family');
+    if (members.length > MAX_FAMILY) throw new HttpError(400, `You can add up to ${MAX_FAMILY} family members`, 'family');
+    members.forEach((m, i) => {
+      const label = `family member ${i + 1}`;
+      const relation = m?.relation;
+      if (!FAMILY_RELATIONS.includes(relation)) throw new HttpError(400, `Select the relationship of ${label}`, 'family');
+      if (relation !== 'child' && members.filter((x) => x?.relation === relation).length > 1) throw new HttpError(400, `Only one ${relation} can be added`, 'family');
+      const name = text(m.name);
+      if (name.length < 2 || name.length > 80) throw new HttpError(400, `Enter a name for ${label}`, 'family');
+      const age = Number(m.age);
+      if (!Number.isInteger(age) || age < 0 || age > 120) throw new HttpError(400, `Enter the age of ${label}`, 'family');
+      let gender;
+      if (m.gender != null && m.gender !== '') gender = m.gender;
+      if (relation === 'child' && !gender) throw new HttpError(400, `Select the gender of ${label}`, 'family');
+      if (gender && !['male', 'female', 'other'].includes(gender)) throw new HttpError(400, `Select the gender of ${label}`, 'family');
+      const member = { name, age, food: food(m.food, 'family'), photo: photoOf(m.photo, 'family', true, label), ...(gender ? { gender } : {}) };
+      if (relation === 'child') kids.push(member);
+      else adults.push({ ...member, relationship: relation === 'spouse' ? 'spouse' : relation });
+    });
+  }
+
+  const transportRequired = yesNo(body.transportRequired, 'transportRequired', 'Transport required?');
+  let transport = { required: false };
+  if (transportRequired) {
+    const route = text(body.route);
+    if (!route || (routes.length && !routes.includes(route))) throw new HttpError(400, 'Select a route', 'route');
+    const landmark = text(body.landmark);
+    if (landmark.length < 2 || landmark.length > 120) throw new HttpError(400, 'Enter a nearby landmark for pickup', 'landmark');
+    transport = { required: true, route, landmark };
+  }
+  const notes = text(body.notes);
+  if (notes.length > 300) throw new HttpError(400, 'Keep this under 300 characters', 'notes');
+
+  return { attending, employeeCode, fullName, phone, foodPreference, photo, adults, kids, transport, ...(notes ? { notes } : {}) };
+}
+
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

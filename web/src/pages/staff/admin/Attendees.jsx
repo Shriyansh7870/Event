@@ -1,28 +1,84 @@
 // Admin "Attendees" tab: toolbar (search, status filter, export) + full-width table with pagination. Cards below md.
 import { useEffect, useRef, useState } from 'react';
-import { Ban, ChevronLeft, ChevronRight, Download, MessageCircle, RotateCcw, Search, Users } from 'lucide-react';
+import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, MessageCircle, RotateCcw, Search, Users, X } from 'lucide-react';
 import { Avatar, Badge, Button, Input, cx } from '../../../components/ui.jsx';
 import { EmptyState, Panel } from '../adminKit.jsx';
 import { Skeleton, formatTime, useDebounced } from '../shared.jsx';
-import { CopyButton, ErrorBlock, Segmented, fmt, formatDate, tableTd, tableTh } from './common.jsx';
+import { CopyButton, ErrorBlock, Segmented, fmt, formatDate } from './common.jsx';
 import { familyLabel } from '../../../lib/family.js';
 import CancelDialog from './CancelDialog.jsx';
+import ApprovalDialog from './ApprovalDialog.jsx';
+import ViewDialog from './ViewDialog.jsx';
 import WhatsAppDialog from './WhatsAppDialog.jsx';
 
 const REFRESH_MS = 5_000; // pick up gate scans without reloading the page
 const PAGE_SIZE = 12; // the server returns one page at a time
-// Column template shared by header, rows and skeleton.
-const COLS = {
-  attendee: '',
-  code: 'w-[9rem]',
-  mobile: 'hidden lg:table-cell w-[8rem]',
-  guests: 'hidden xl:table-cell w-[5rem]',
-  org: 'hidden 2xl:table-cell w-[12%]',
-  source: 'hidden 2xl:table-cell w-[5rem]',
-  registered: 'hidden xl:table-cell w-[7rem]',
-  status: 'w-[8.5rem]',
-  actions: 'w-[15rem] text-right',
-};
+// Table columns. Widths are in px, resizable by dragging the header edge, and remembered on this device.
+const COLUMNS = [
+  { id: 'attendee', label: 'Attendee', width: 220, min: 160 },
+  { id: 'empCode', label: 'Emp. code', width: 120, min: 90 },
+  { id: 'code', label: 'Pass code', width: 158, min: 110 },
+  { id: 'status', label: 'Status', width: 156, min: 120 },
+  { id: 'mobile', label: 'Mobile', width: 150, min: 90 },
+  { id: 'guests', label: 'Family', width: 88, min: 72 },
+  { id: 'food', label: 'Food', width: 96, min: 76 },
+  { id: 'transport', label: 'Transport', width: 140, min: 90 },
+  { id: 'org', label: 'Organization', width: 150, min: 90 },
+  { id: 'registered', label: 'Registered', width: 116, min: 96 },
+  { id: 'source', label: 'Source', width: 86, min: 70 },
+];
+const ACTIONS_WIDTH = 196; // fixed, pinned to the right edge
+const WIDTHS_KEY = 'qrp.admin.attendeeColumns.v3';
+
+function useColumnWidths() {
+  const defaults = Object.fromEntries(COLUMNS.map((c) => [c.id, c.width]));
+  const [widths, setWidths] = useState(() => {
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem(WIDTHS_KEY) || '{}') }; } catch { return defaults; }
+  });
+  const save = (next) => { try { localStorage.setItem(WIDTHS_KEY, JSON.stringify(next)); } catch { /* not saved: fine */ } };
+  const setWidth = (id, w, persist = true) => setWidths((cur) => {
+    const col = COLUMNS.find((c) => c.id === id);
+    const next = { ...cur, [id]: Math.round(Math.max(col.min, Math.min(640, w))) };
+    if (persist) save(next);
+    return next;
+  });
+  const reset = () => { setWidths(defaults); try { localStorage.removeItem(WIDTHS_KEY); } catch { /* ignore */ } };
+  const customized = COLUMNS.some((c) => widths[c.id] !== c.width);
+  return { widths, setWidth, reset, customized, defaults };
+}
+
+/** Drag (or use arrow keys on) the right edge of a header cell to resize the column. Double-click resets it. */
+function ResizeHandle({ col, width, onResize, onReset }) {
+  function onPointerDown(e) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    document.body.style.cursor = 'col-resize';
+    const move = (ev) => onResize(col.id, width + ev.clientX - startX, false);
+    const up = (ev) => {
+      onResize(col.id, width + ev.clientX - startX, true);
+      document.body.style.cursor = '';
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+  return (
+    <span role="separator" aria-orientation="vertical" aria-label={`Resize ${col.label} column`} aria-valuenow={width} aria-valuemin={col.min} tabIndex={0}
+      title="Drag to resize · double-click to reset"
+      onPointerDown={onPointerDown} onDoubleClick={() => onReset(col.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); onResize(col.id, width + (e.key === 'ArrowRight' ? 16 : -16), true); }
+      }}
+      className="group/rh absolute right-0 top-0 z-[1] flex h-full w-3 translate-x-1/2 cursor-col-resize touch-none select-none justify-center outline-none">
+      <span className="my-2.5 w-0.5 rounded-full bg-slate-200 transition group-hover/rh:bg-brand-500 group-focus-visible/rh:bg-brand-500 group-active/rh:bg-brand-600" />
+    </span>
+  );
+}
 
 export default function Attendees({ call, stats, onChanged, exportCsv, exporting, exportError }) {
   const [search, setSearch] = useState('');
@@ -40,6 +96,10 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   const topRef = useRef(null);
   const [waUser, setWaUser] = useState(null);
   const [cancelUser, setCancelUser] = useState(null);
+  const [review, setReview] = useState(null); // { user, decision }
+  const [viewUser, setViewUser] = useState(null);
+  const cols = useColumnWidths();
+  const tableWidth = COLUMNS.reduce((sum, c) => sum + cols.widths[c.id], 0) + ACTIONS_WIDTH;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -74,9 +134,11 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
 
   function patchUser(user) {
     setData((d) => d && { ...d, items: d.items.map((u) => (u.id === user.id ? { ...u, ...user } : u)) });
-    if (!user.primaryId && guestCount(user) > 1) setReload((r) => r + 1); // linked guests changed too
+    setReload((r) => r + 1); // family members change with the main registrant
     onChanged();
   }
+  const [open, setOpen] = useState(() => new Set()); // expanded registrations
+  const toggleOpen = (id) => setOpen((cur) => { const n = new Set(cur); if (!n.delete(id)) n.add(id); return n; });
 
   function goPage(p) {
     setPaging({ view, page: p });
@@ -84,24 +146,31 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   }
 
   const filters = [
-    { id: 'all', label: 'All', count: stats?.totalUsers },
-    { id: 'checked', label: 'Checked in', short: 'Arrived', count: stats?.checkedIn },
-    { id: 'pending', label: 'Not arrived', short: 'Pending', count: stats?.pending },
+    // Counts are registrations (a family is one row), from the list endpoint.
+    { id: 'all', label: 'All', count: data?.counts?.all },
+    { id: 'approval', label: 'Awaiting approval', short: 'Approval', count: data?.counts?.approval },
+    { id: 'checked', label: 'Checked in', short: 'Arrived', count: data?.counts?.checked },
+    { id: 'pending', label: 'Not arrived', short: 'Pending', count: data?.counts?.pending },
   ];
 
   return (
     <div className="animate-fade-up" ref={topRef}>
       <Panel bodyClassName="p-0">
         {/* toolbar */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3 px-4 sm:px-5 py-4 border-b border-slate-100">
-          <div className="flex-1 min-w-0 lg:max-w-xl">
+        <div className="flex flex-col xl:flex-row xl:items-center gap-3 px-4 sm:px-5 py-4 border-b border-slate-100">
+          <div className="flex-1 min-w-0 xl:max-w-md">
             <Input icon={Search} type="search" value={search} onChange={(e) => setSearch(e.target.value)} className="h-10"
-              placeholder="Search name, code, email or phone" aria-label="Search attendees" />
+              placeholder="Search name, emp. code, pass code, mobile" aria-label="Search attendees" />
           </div>
-          <div className="flex items-center gap-3 lg:ml-auto min-w-0">
+          <div className="flex items-center gap-3 xl:ml-auto min-w-0">
             <div className="overflow-x-auto [scrollbar-width:none] min-w-0 flex-1 sm:flex-none">
               <Segmented value={status} onChange={setStatus} options={filters} label="Filter by status" />
             </div>
+            {cols.customized && (
+              <span className="hidden md:block shrink-0">
+                <Button variant="ghost" size="sm" icon={RotateCcw} onClick={cols.reset} className="h-10" title="Reset column widths">Reset columns</Button>
+              </span>
+            )}
             <span className="hidden sm:block shrink-0">
               <Button variant="secondary" size="sm" icon={Download} loading={exporting} onClick={exportCsv} className="h-10">Export CSV</Button>
             </span>
@@ -116,32 +185,36 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
             <TableSkeleton rows={8} />
           ) : data.items.length === 0 ? (
             <EmptyState icon={q ? Search : Users} title={q ? 'No attendees found' : 'No one in this view yet'}>
-              {q ? `Nothing matches “${q}”. Try a code, phone or email.` : 'Attendees appear here as soon as they register.'}
+              {q ? `Nothing matches “${q}”. Try a code or mobile number.` : 'Attendees appear here as soon as they register.'}
             </EmptyState>
           ) : (
             <div className={cx('transition-opacity', loading && 'opacity-60')}>
-              {/* md+: table */}
-              <table className="hidden md:table w-full table-fixed text-sm">
-                <thead className="sticky top-[100px] lg:top-16 z-[5] bg-slate-50 shadow-[inset_0_-1px_0_rgb(241_245_249)]">
-                  <tr>
-                    <th className={cx(tableTh, COLS.attendee)}>Attendee</th>
-                    <th className={cx(tableTh, COLS.code)}>Code</th>
-                    <th className={cx(tableTh, COLS.mobile)}>Mobile</th>
-                    <th className={cx(tableTh, COLS.guests)}>Guests</th>
-                    <th className={cx(tableTh, COLS.org)}>Organization</th>
-                    <th className={cx(tableTh, COLS.source)}>Source</th>
-                    <th className={cx(tableTh, COLS.registered)}>Registered</th>
-                    <th className={cx(tableTh, COLS.status)}>Status</th>
-                    <th className={cx(tableTh, COLS.actions)}><span className="sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.items.map((u) => <UserRow key={u.id} user={u} onWhatsApp={setWaUser} onCancel={setCancelUser} call={call} onPatched={patchUser} />)}
-                </tbody>
-              </table>
+              {/* md+: table. Scrolls sideways when columns are wide; the actions column stays pinned on the right. */}
+              <div className="hidden md:block overflow-auto max-h-[calc(100dvh-17rem)] min-h-[20rem] overscroll-x-contain">
+                <table className="table-fixed text-sm border-separate border-spacing-0" style={{ width: tableWidth, minWidth: '100%' }}>
+                  <colgroup>
+                    {COLUMNS.map((c) => <col key={c.id} style={{ width: cols.widths[c.id] }} />)}
+                    <col style={{ width: ACTIONS_WIDTH }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      {COLUMNS.map((c) => (
+                        <th key={c.id} scope="col" className={cx(HEAD, 'relative')}>
+                          <span className="block truncate">{c.label}</span>
+                          <ResizeHandle col={c} width={cols.widths[c.id]} onResize={cols.setWidth} onReset={(id) => cols.setWidth(id, cols.defaults[id])} />
+                        </th>
+                      ))}
+                      <th scope="col" className={cx(HEAD, PIN, 'z-[4] text-right')}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((u) => <UserRow key={u.id} user={u} open={open.has(u.id)} onToggle={() => toggleOpen(u.id)} onWhatsApp={setWaUser} onCancel={setCancelUser} onReview={(u, decision) => setReview({ user: u, decision })} onView={setViewUser} call={call} onPatched={patchUser} />)}
+                  </tbody>
+                </table>
+              </div>
               {/* phones: cards */}
               <ul className="md:hidden divide-y divide-slate-100">
-                {data.items.map((u) => <UserCard key={u.id} user={u} onWhatsApp={setWaUser} onCancel={setCancelUser} call={call} onPatched={patchUser} />)}
+                {data.items.map((u) => <UserCard key={u.id} user={u} onWhatsApp={setWaUser} onCancel={setCancelUser} onReview={(u, decision) => setReview({ user: u, decision })} onView={setViewUser} call={call} onPatched={patchUser} />)}
               </ul>
             </div>
           )}
@@ -153,6 +226,8 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
         )}
       </Panel>
       {cancelUser && <CancelDialog user={cancelUser} call={call} onCancelled={patchUser} onClose={() => setCancelUser(null)} />}
+      {viewUser && <ViewDialog user={viewUser} call={call} onClose={() => setViewUser(null)} />}
+      {review && <ApprovalDialog user={review.user} decision={review.decision} call={call} onDone={patchUser} onClose={() => setReview(null)} />}
       {waUser && <WhatsAppDialog user={waUser} call={call} onSent={markSent} onClose={() => setWaUser(null)} />}
     </div>
   );
@@ -259,30 +334,81 @@ function useToggleStatus(user, call, onPatched, onCancel) {
   return { armed, saving, err, cancelled, toggle };
 }
 
-function ActionButton({ t, className }) {
+const BTN = 'h-8 rounded-lg text-[13px] font-semibold whitespace-nowrap';
+
+/** Square icon button with a tooltip; the label is also read by screen readers. */
+function IconBtn({ icon: Icon, label, tone = 'neutral', className, ...props }) {
+  const tones = {
+    neutral: 'text-ink-600 ring-slate-200 hover:bg-slate-100 hover:text-ink-900',
+    danger: 'text-danger-600 ring-danger-500/30 hover:bg-danger-50',
+  };
   return (
-    <Button size="sm" variant={t.armed ? 'primary' : 'secondary'} loading={t.saving} onClick={t.toggle}
-      icon={t.cancelled ? RotateCcw : Ban} className={cx('h-8 px-2.5 text-[13px] whitespace-nowrap', className)}>
-      {t.armed ? 'Tap to confirm' : t.cancelled ? 'Reactivate' : 'Cancel pass'}
-    </Button>
+    <button type="button" aria-label={label} title={label} {...props}
+      className={cx('grid size-8 shrink-0 place-items-center rounded-lg bg-white ring-1 transition disabled:opacity-40 disabled:pointer-events-none', tones[tone], className)}>
+      <Icon className="size-4" />
+    </button>
   );
 }
 
-function WhatsAppButton({ user, onClick }) {
-  const sent = user.whatsappSentAt;
+/**
+ * Every row has the same layout: [View] [main action] [secondary action].
+ * Pending: Approve / Reject. Rejected: Approve. Approved: Send on WhatsApp / Cancel pass. Cancelled: Reactivate.
+ */
+function Actions({ user, t, onWhatsApp, onReview, onView }) {
+  const name = user.fullName;
+  let main = null;
+  let side = null;
+  if (t.cancelled) {
+    main = (
+      <Button size="sm" variant={t.armed ? 'primary' : 'secondary'} loading={t.saving} onClick={t.toggle} icon={RotateCcw} className={cx(BTN, 'px-2.5 flex-1')}>
+        {t.armed ? 'Confirm' : 'Reactivate'}
+      </Button>
+    );
+  } else if (user.approval === 'pending' || user.approval === 'rejected') {
+    main = <Button size="sm" variant="success" icon={Check} className={cx(BTN, 'px-2.5 flex-1')} onClick={() => onReview(user, 'approved')}>Approve</Button>;
+    side = user.approval === 'pending' && <IconBtn icon={X} tone="danger" label={`Reject ${name}`} onClick={() => onReview(user, 'rejected')} />;
+  } else {
+    const sent = user.whatsappSentAt;
+    main = (
+      <Button size="sm" variant={sent ? 'secondary' : 'success'} icon={MessageCircle} onClick={() => onWhatsApp(user)} className={cx(BTN, 'px-2.5 flex-1')}
+        aria-label={`${sent ? 'Resend' : 'Send'} pass to ${name} on WhatsApp`} title={sent ? `Sent ${formatTime(sent)}` : 'Send QR pass on WhatsApp'}>
+        {sent ? 'Resend' : 'Send'}
+      </Button>
+    );
+    side = <IconBtn icon={Ban} tone="danger" label={`Cancel pass of ${name}`} onClick={t.toggle} />;
+  }
   return (
-    <Button size="sm" variant={sent ? 'secondary' : 'success'} icon={MessageCircle} disabled={user.status === 'cancelled'}
-      onClick={() => onClick(user)} className="h-8 px-2.5 text-[13px] whitespace-nowrap"
-      aria-label={`Send pass to ${user.fullName} on WhatsApp`} title={sent ? `Sent ${formatTime(sent)}` : 'Send QR pass on WhatsApp'}>
-      {sent ? 'Resend' : 'Send'}
-    </Button>
+    <div className="flex w-full items-center gap-1.5">
+      <IconBtn icon={Eye} label={`View all details of ${name}`} onClick={() => onView(user)} />
+      {main}
+      {side || <span className="size-8 shrink-0" aria-hidden />}
+    </div>
   );
 }
 
-const guestCount = (u) => 1 + (u.adults?.length || 0) + (u.kids?.length || 0);
-const guestNames = (u) => [...(u.adults || []).map((m) => `${m.name} (${m.relationship})`), ...(u.kids || []).map((m) => `${m.name} (child)`)].join(', ');
 
-function StatusBadge({ user }) {
+function StatusBadge({ user, family = false }) {
+  const members = family ? (user.members || []) : [];
+  if (members.length && user.status !== 'cancelled' && user.approval !== 'pending' && user.approval !== 'rejected') {
+    const people = [user, ...members].filter((p) => p.status !== 'cancelled');
+    const arrived = people.filter((p) => p.checkedIn).length;
+    if (arrived && arrived < people.length) {
+      return (
+        <div className="min-w-0">
+          <Badge tone="warn">{arrived}/{people.length} arrived</Badge>
+          {user.checkedIn && <p className="mt-1 text-xs text-ink-500 tabular-nums">{formatTime(user.checkedInAt)}</p>}
+        </div>
+      );
+    }
+    if (arrived === people.length && arrived) {
+      return (
+        <div className="min-w-0">
+          <Badge tone="success">All {arrived} checked in</Badge>
+          {user.checkedIn && <p className="mt-1 text-xs text-ink-500 tabular-nums">{formatTime(user.checkedInAt)}</p>}
+        </div>
+      );
+    }
+  }
   if (user.status === 'cancelled') {
     return (
       <div className="min-w-0">
@@ -293,15 +419,33 @@ function StatusBadge({ user }) {
       </div>
     );
   }
+  if (user.approval === 'rejected' || user.approval === 'pending') {
+    const rejected = user.approval === 'rejected';
+    return (
+      <div className="min-w-0">
+        <Badge tone={rejected ? 'danger' : 'warn'}>{rejected ? 'Rejected' : 'Awaiting approval'}</Badge>
+        {rejected && user.approvalNote && (
+          <p className="mt-0.5 text-xs text-ink-500 line-clamp-2 break-words" title={`${user.approvalNote} (${user.approvedBy}, ${formatTime(user.approvedAt)})`}>{user.approvalNote}</p>
+        )}
+      </div>
+    );
+  }
   if (user.checkedIn) {
     return (
       <div className="min-w-0">
         <Badge tone="success">Checked in</Badge>
-        <p className="mt-0.5 text-xs text-ink-500 tabular-nums truncate">at {formatTime(user.checkedInAt)}</p>
+        <p className="mt-1 text-xs text-ink-500 tabular-nums">{formatTime(user.checkedInAt)}</p>
       </div>
     );
   }
   return <Badge tone="neutral">Not arrived</Badge>;
+}
+
+function FoodBadge({ food }) {
+  if (!food) return <span className="text-ink-300">—</span>;
+  return food === 'veg'
+    ? <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success-600"><span className="grid size-3.5 place-items-center rounded-sm ring-1 ring-success-600"><span className="size-1.5 rounded-full bg-success-600" /></span>Veg</span>
+    : <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger-600"><span className="grid size-3.5 place-items-center rounded-sm ring-1 ring-danger-600"><span className="size-1.5 rounded-full bg-danger-600" /></span>Non-veg</span>;
 }
 
 function SourceBadge({ user }) {
@@ -310,40 +454,115 @@ function SourceBadge({ user }) {
     : <span title="Self-registered"><Badge>Self</Badge></span>;
 }
 
-function UserRow({ user, onWhatsApp, onCancel, call, onPatched }) {
-  const t = useToggleStatus(user, call, onPatched, onCancel);
+const HEAD = 'sticky top-0 z-[3] h-11 bg-slate-50 px-4 first:pl-5 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-500 border-b border-slate-200';
+const CELL = 'px-4 first:pl-5 py-3 align-middle border-b border-slate-100 bg-white group-hover:bg-slate-50 transition-colors';
+// Pinned right; the shadow separates it from columns scrolling underneath.
+const PIN = 'sticky right-0 px-3 shadow-[-8px_0_12px_-10px_rgb(15_23_42/0.25)] border-l border-slate-100';
+
+const RELATION = { spouse: 'Spouse', wife: 'Wife', husband: 'Husband', father: 'Father', mother: 'Mother', child: 'Child' };
+const relationLabel = (r) => RELATION[r] || (r ? r.charAt(0).toUpperCase() + r.slice(1) : 'Guest');
+
+/** Small overlapping avatars of the family members. */
+function FamilyStack({ user, onToggle, open }) {
+  const members = user.members || [];
+  if (!members.length) return <span className="text-ink-400">Alone</span>;
   return (
-    <tr className="group even:bg-slate-50/40 hover:bg-brand-50/40 transition-colors">
-      <td className={tableTd}>
-        <div className="flex items-center gap-3 min-w-0">
-          <Avatar src={user.photo} name={user.fullName} size="size-9 shrink-0 text-xs" />
+    <button type="button" onClick={onToggle} aria-expanded={open} title={members.map((m) => `${m.fullName} (${relationLabel(m.relation)})`).join(', ')}
+      className="group/fs flex items-center gap-2 rounded-lg py-1 pr-1.5 text-left hover:bg-slate-100">
+      <span className="flex -space-x-2">
+        {members.slice(0, 3).map((m) => <Avatar key={m.id} src={m.photo} name={m.fullName} size="size-6 text-[9px] ring-2 ring-white" />)}
+      </span>
+      <span className="text-xs font-semibold text-ink-700 tabular-nums">+{members.length}</span>
+    </button>
+  );
+}
+
+function UserRow({ user, open, onToggle, onWhatsApp, onCancel, onReview, onView, call, onPatched }) {
+  const t = useToggleStatus(user, call, onPatched, onCancel);
+  const muted = <span className="text-ink-300">—</span>;
+  const members = user.members || [];
+  return (
+    <>
+      <tr className="group">
+        <td className={CELL}>
+          <div className="flex items-center gap-2 min-w-0">
+            {members.length ? (
+              <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} family of ${user.fullName}`}
+                className="-ml-2 grid size-7 shrink-0 place-items-center rounded-lg text-ink-500 hover:bg-slate-100">
+                <ChevronDown className={cx('size-4 transition-transform', !open && '-rotate-90')} />
+              </button>
+            ) : <span className="-ml-2 size-7 shrink-0" aria-hidden />}
+            <Avatar src={user.photo} name={user.fullName} size="size-9 shrink-0 text-xs" />
+            <div className="min-w-0">
+              <p className={cx('font-semibold truncate', t.cancelled ? 'line-through text-ink-400' : 'text-ink-900')} title={user.fullName}>{user.fullName}</p>
+              <p className="text-xs text-ink-500 truncate">{members.length ? `${members.length + 1} people · ${members.length + 1} passes` : (user.email || 'Coming alone')}</p>
+            </div>
+          </div>
+        </td>
+        <td className={cx(CELL, 'font-mono text-xs font-medium text-ink-700')}><span className="block truncate" title={user.employeeCode || ''}>{user.employeeCode || muted}</span></td>
+        <td className={CELL}>
+          <div className="flex items-center gap-1 min-w-0">
+            <span className="font-mono text-xs font-medium text-ink-700 truncate" title={user.code}>{user.code}</span>
+            <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"><CopyButton value={user.code} label="Copy code" /></span>
+          </div>
+        </td>
+        <td className={CELL}><StatusBadge user={user} family /></td>
+        <td className={cx(CELL, 'tabular-nums text-ink-700')}><span className="block truncate" title={user.phone}>{user.phone || muted}</span></td>
+        <td className={CELL}><FamilyStack user={user} open={open} onToggle={onToggle} /></td>
+        <td className={CELL}><FoodBadge food={user.foodPreference} /></td>
+        <td className={cx(CELL, 'text-ink-700')}>{user.transport?.required ? <span className="block truncate" title={`${user.transport.route} · ${user.transport.landmark}`}>{user.transport.route}</span> : user.transport ? <span className="text-ink-400">Not needed</span> : muted}</td>
+        <td className={CELL}><span className="block truncate text-ink-700" title={user.organization}>{user.organization || muted}</span></td>
+        <td className={cx(CELL, 'text-ink-600 tabular-nums')} title={formatTime(user.createdAt)}><span className="block truncate">{formatDate(user.createdAt)}</span></td>
+        <td className={CELL}><SourceBadge user={user} /></td>
+        <td className={cx(CELL, PIN)}>
+          <Actions user={user} t={t} onWhatsApp={onWhatsApp} onReview={onReview} onView={onView} />
+          {t.err && <p className="text-xs text-danger-600 mt-1 truncate" title={t.err}>{t.err}</p>}
+        </td>
+      </tr>
+      {open && members.map((m, i) => (
+        <MemberRow key={m.id} member={m} last={i === members.length - 1} onWhatsApp={onWhatsApp} onCancel={onCancel} onView={onView} call={call} onPatched={onPatched} />
+      ))}
+    </>
+  );
+}
+
+/** A family member inside an expanded registration. Approval is decided for the whole family on the main row. */
+function MemberRow({ member: m, last, onWhatsApp, onCancel, onView, call, onPatched }) {
+  const t = useToggleStatus(m, call, onPatched, onCancel);
+  const sub = 'px-4 first:pl-5 py-2.5 align-middle bg-slate-50/80 group-hover:bg-slate-100/70 transition-colors ' + (last ? 'border-b border-slate-200' : 'border-b border-slate-100');
+  const waiting = m.approval === 'pending' || m.approval === 'rejected';
+  return (
+    <tr className="group">
+      <td className={sub}>
+        <div className="flex items-center gap-2.5 min-w-0 pl-7">
+          <span aria-hidden className={cx('w-3 self-stretch border-l-2 border-b-2 border-slate-200 rounded-bl-md -mt-2.5', last ? 'mb-4' : '')} />
+          <Avatar src={m.photo} name={m.fullName} size="size-7 shrink-0 text-[10px]" />
           <div className="min-w-0">
-            <p className={cx('font-semibold truncate', t.cancelled ? 'line-through text-ink-400' : 'text-ink-900')} title={user.fullName}>{user.fullName}</p>
-            <p className="text-xs text-ink-500 truncate" title={familyLabel(user) || user.email}>{familyLabel(user) || user.email}<span className="lg:hidden">{user.phone ? `${user.email ? ' · ' : ''}${user.phone}` : ''}</span></p>
+            <p className={cx('text-[13px] font-medium truncate', t.cancelled ? 'line-through text-ink-400' : 'text-ink-900')}>{m.fullName}</p>
+            <p className="text-[11px] text-ink-500 truncate">{relationLabel(m.relation)}{m.age != null ? ` · ${m.age} yrs` : ''}{m.gender ? ` · ${m.gender}` : ''}</p>
           </div>
         </div>
       </td>
-      <td className={tableTd}>
-        <div className="flex items-center gap-1">
-          <span className="font-mono text-xs text-ink-700 truncate" title={user.code}>{user.code}</span>
-          <span className="opacity-60 group-hover:opacity-100 focus-within:opacity-100"><CopyButton value={user.code} label="Copy code" /></span>
-        </div>
-      </td>
-      <td className={cx(tableTd, 'hidden lg:table-cell tabular-nums text-ink-700')}><span className="block truncate" title={user.phone}>{user.phone || '—'}</span></td>
-      <td className={cx(tableTd, 'hidden xl:table-cell tabular-nums text-ink-700')} title={guestNames(user) || undefined}>{user.primaryId ? '—' : guestCount(user)}</td>
-      <td className={cx(tableTd, COLS.org.replace(/w-\S+/, ''))}><span className="block truncate text-ink-700" title={user.organization}>{user.organization || <span className="text-ink-400">—</span>}</span></td>
-      <td className={cx(tableTd, 'hidden 2xl:table-cell')}><SourceBadge user={user} /></td>
-      <td className={cx(tableTd, 'hidden xl:table-cell text-ink-600 tabular-nums whitespace-nowrap')} title={formatTime(user.createdAt)}>{formatDate(user.createdAt)}</td>
-      <td className={tableTd}><StatusBadge user={user} /></td>
-      <td className={cx(tableTd, 'text-right')}>
-        <div className="flex justify-end gap-2"><WhatsAppButton user={user} onClick={onWhatsApp} /><ActionButton t={t} /></div>
-        {t.err && <p className="text-xs text-danger-600 mt-1 truncate" title={t.err}>{t.err}</p>}
+      <td className={sub} />
+      <td className={sub}><span className="font-mono text-xs text-ink-600">{m.code}</span></td>
+      <td className={sub}><StatusBadge user={m} /></td>
+      <td className={sub} />
+      <td className={sub} />
+      <td className={sub}><FoodBadge food={m.foodPreference} /></td>
+      <td className={sub} colSpan={4} />
+      <td className={cx(sub, PIN)}>
+        {waiting ? (
+          <div className="flex items-center gap-1.5">
+            <IconBtn icon={Eye} label={`View ${m.fullName}`} onClick={() => onView(m)} />
+            <span className="text-[11px] text-ink-500">Approved with the family</span>
+          </div>
+        ) : <Actions user={m} t={t} onWhatsApp={onWhatsApp} onView={onView} />}
       </td>
     </tr>
   );
 }
 
-function UserCard({ user, onWhatsApp, onCancel, call, onPatched }) {
+function UserCard({ user, onWhatsApp, onCancel, onReview, onView, call, onPatched }) {
   const t = useToggleStatus(user, call, onPatched, onCancel);
   return (
     <li className="px-4 py-3.5">
@@ -361,11 +580,22 @@ function UserCard({ user, onWhatsApp, onCancel, call, onPatched }) {
           </div>
         </div>
       </div>
-      <div className="mt-2.5 pl-13 flex items-center gap-2">
-        <div className="flex-1 min-w-0"><StatusBadge user={user} /></div>
-        <WhatsAppButton user={user} onClick={onWhatsApp} />
-        <ActionButton t={t} />
-      </div>
+      <div className="mt-2.5 pl-13"><StatusBadge user={user} family /></div>
+      {user.members?.length > 0 && (
+        <ul className="mt-2.5 ml-13 divide-y divide-slate-100 rounded-xl bg-slate-50 px-3 ring-1 ring-slate-100">
+          {user.members.map((m) => (
+            <li key={m.id} className="flex items-center gap-2.5 py-2">
+              <Avatar src={m.photo} name={m.fullName} size="size-7 shrink-0 text-[10px]" />
+              <button type="button" onClick={() => onView(m)} className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-[13px] font-medium text-ink-900">{m.fullName}</span>
+                <span className="block truncate text-[11px] text-ink-500">{relationLabel(m.relation)} · <span className="font-mono">{m.code}</span></span>
+              </button>
+              <StatusBadge user={m} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-2.5 pl-13 max-w-xs"><Actions user={user} t={t} onWhatsApp={onWhatsApp} onReview={onReview} onView={onView} /></div>
       {t.err && <p className="pl-13 text-xs text-danger-600 mt-1">{t.err}</p>}
     </li>
   );

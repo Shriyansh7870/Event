@@ -1,291 +1,557 @@
-import { useRef, useState } from 'react';
+// Associate registration form: attendance, food, photo, family (up to 5), transport and accessibility.
+// "No" to attending is saved too (no pass is created); "Yes" creates a pass for the associate and each family member.
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { User, Phone, Building2, Camera, X, ImagePlus, Lock, ArrowRight } from 'lucide-react';
-import { Button, Card, Spinner } from '../../components/ui.jsx';
+import {
+  AlertCircle, ArrowLeft, ArrowRight, Bus, Camera, CheckCircle2, Hash, ImagePlus, Leaf, Lock, MapPin, Phone, Plus,
+  Trash2, User, Users, Drumstick, HeartHandshake,
+} from 'lucide-react';
+import { Button, Card, Spinner, cx } from '../../components/ui.jsx';
 import { api, ApiError } from '../../lib/api.js';
 import { passStore } from '../../lib/passStore.js';
-import { ClientArtwork } from '../../components/Branding.jsx';
 import { compressImage } from '../../lib/image.js';
-import { PublicLayout, PageTitle, TextField, Alert, OfflineBanner, useOnline, validators } from './shared.jsx';
+import { PublicLayout, TextField, Alert, OfflineBanner, useOnline, validators } from './shared.jsx';
 
-const FIELDS = ['fullName', 'phone', 'organization'];
-const empty = { fullName: '', phone: '', organization: '' };
+const MAX_FAMILY = 5;
+const MAX_PHOTO_MB = 5;
+const RELATIONS = [
+  { id: 'spouse', label: 'Spouse' },
+  { id: 'father', label: 'Father' },
+  { id: 'mother', label: 'Mother' },
+  { id: 'child', label: 'Child' },
+];
+const FOOD = [
+  { id: 'veg', label: 'Veg', icon: Leaf, tone: 'text-success-600' },
+  { id: 'nonveg', label: 'Non-veg', icon: Drumstick, tone: 'text-danger-600' },
+];
+const YES_NO = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
+const GENDERS = [{ id: 'male', label: 'Male' }, { id: 'female', label: 'Female' }, { id: 'other', label: 'Other' }];
 
-function PhotoPicker({ photo, onChange, error, setError }) {
-  const inputRef = useRef(null);
+const emptyMember = () => ({ key: Math.random().toString(36).slice(2), relation: '', name: '', age: '', gender: '', food: '', photo: null });
+
+// ---------- small building blocks ----------
+
+function FieldError({ children, id }) {
+  if (!children) return null;
+  return (
+    <p id={id} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-danger-600 animate-fade-up">
+      <AlertCircle className="mt-0.5 size-3.5 shrink-0" /><span>{children}</span>
+    </p>
+  );
+}
+
+/** Pill-style radio group (keyboard accessible: it is a real radio group). */
+function Choice({ label, name, value, onChange, options, error, hint, columns = 2, size = 'lg', innerRef }) {
+  const id = useId();
+  return (
+    <fieldset aria-describedby={error ? `${id}-err` : undefined}>
+      <legend className="mb-2 text-sm font-semibold text-ink-800">{label}</legend>
+      {hint && <p className="-mt-1 mb-2 text-[13px] text-ink-500">{hint}</p>}
+      <div className={cx('grid gap-2', columns === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+        {options.map((o, i) => {
+          const on = value === o.id;
+          const Icon = o.icon;
+          return (
+            <label key={o.id}
+              className={cx('relative flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold ring-1 transition select-none',
+                size === 'lg' ? 'h-12 text-[15px]' : 'h-10 text-sm',
+                on ? 'bg-ink-900 text-white ring-ink-900 shadow-sm' : 'bg-white text-ink-700 ring-slate-200 hover:bg-slate-50',
+                error && !value && 'ring-danger-500/60')}>
+              <input ref={i === 0 ? innerRef : undefined} type="radio" name={name} value={o.id} checked={on} onChange={() => onChange(o.id)} className="sr-only peer" />
+              {Icon && <Icon className={cx('size-4', on ? 'text-white' : o.tone)} />}
+              {o.label}
+              {on && <CheckCircle2 className="absolute right-2.5 size-4 text-white/80" />}
+              <span className="pointer-events-none absolute inset-0 rounded-xl peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2" />
+            </label>
+          );
+        })}
+      </div>
+      <FieldError id={`${id}-err`}>{error}</FieldError>
+    </fieldset>
+  );
+}
+
+function Select({ label, value, onChange, options, placeholder, error, icon: Icon, innerRef }) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink-800">{label}</label>
+      <div className="relative">
+        {Icon && <Icon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" />}
+        <select id={id} ref={innerRef} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}
+          className={cx('h-12 w-full appearance-none rounded-xl bg-white pr-10 text-base text-ink-900 ring-1 outline-none transition focus:ring-2 focus:ring-brand-500',
+            Icon ? 'pl-10' : 'pl-3.5', error ? 'ring-danger-500' : 'ring-slate-200', !value && 'text-ink-400')}>
+          <option value="" disabled>{placeholder}</option>
+          {options.map((o) => <option key={o.id} value={o.id} disabled={o.disabled}>{o.label}</option>)}
+        </select>
+        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 fill-ink-400"><path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
+      </div>
+      <FieldError>{error}</FieldError>
+    </div>
+  );
+}
+
+/** Photo with both camera capture and gallery upload. Compressed on the device before upload. */
+function PhotoField({ label, value, onChange, error, compact = false, selfie = false, innerRef }) {
+  const cameraRef = useRef(null);
+  const galleryRef = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [localError, setLocalError] = useState('');
 
   async function handleFile(e) {
     const file = e.target.files?.[0];
-    e.target.value = ''; // allow re-selecting the same file
+    e.target.value = '';
     if (!file) return;
+    setLocalError('');
+    if (file.size > MAX_PHOTO_MB * 1024 * 1024) { setLocalError(`That photo is larger than ${MAX_PHOTO_MB} MB. Choose a smaller one.`); return; }
     setBusy(true);
-    setError('');
     try {
-      onChange(await compressImage(file, { maxSize: 256, quality: 0.8 }));
+      onChange(await compressImage(file, { maxSize: 320, quality: 0.82 }));
     } catch (err) {
-      setError(err.message || 'Could not use that photo. Try another one.');
+      setLocalError(err.message || 'Could not use that photo. Try another one.');
     } finally {
       setBusy(false);
     }
   }
 
+  const shown = localError || error;
+  const size = compact ? 'size-16' : 'size-24';
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between text-sm font-medium text-ink-700">
-        <span id="photo-label">Photo</span>
-        <span className="text-xs font-normal text-ink-400">Optional</span>
-      </div>
-      <div className="flex items-center gap-4 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <p className="mb-2 text-sm font-semibold text-ink-800">{label}</p>
+      <div className={cx('flex items-center gap-4 rounded-2xl p-3 ring-1', shown ? 'bg-danger-50/40 ring-danger-500/40' : 'bg-slate-50 ring-slate-200')}>
         <div className="relative shrink-0">
-          {photo ? (
-            <img src={photo} alt="Your photo preview" className="size-20 rounded-2xl object-cover ring-2 ring-white shadow-sm animate-pop" />
+          {value ? (
+            <img src={value} alt={`${label} preview`} className={cx(size, 'rounded-2xl object-cover ring-2 ring-white shadow-sm animate-pop')} />
           ) : (
-            <div className="grid size-20 place-items-center rounded-2xl bg-white text-ink-400 ring-1 ring-dashed ring-slate-300">
-              {busy ? <Spinner /> : <User className="size-8" />}
+            <div className={cx(size, 'grid place-items-center rounded-2xl border-2 border-dashed border-slate-300 bg-white text-ink-300')}>
+              {busy ? <Spinner /> : <User className={compact ? 'size-7' : 'size-10'} />}
             </div>
-          )}
-          {photo && (
-            <button
-              type="button"
-              onClick={() => onChange(null)}
-              aria-label="Remove photo"
-              className="absolute -right-2 -top-2 grid size-7 place-items-center rounded-full bg-ink-900 text-white shadow ring-2 ring-white transition hover:bg-danger-600"
-            >
-              <X className="size-3.5" />
-            </button>
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] leading-snug text-ink-600">
-            Helps staff confirm it's really you at the entrance.
-          </p>
-          <input
-            ref={inputRef}
-            id="photo"
-            type="file"
-            accept="image/*"
-            capture="user"
-            onChange={handleFile}
-            aria-labelledby="photo-label"
-            className="sr-only"
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            icon={photo ? ImagePlus : Camera}
-            loading={busy}
-            onClick={() => inputRef.current?.click()}
-            className="mt-2"
-          >
-            {photo ? 'Change photo' : 'Add a photo'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button ref={innerRef} type="button" variant="secondary" size="sm" icon={Camera} loading={busy} onClick={() => cameraRef.current?.click()}>
+              {value ? 'Retake' : 'Take photo'}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" icon={ImagePlus} disabled={busy} onClick={() => galleryRef.current?.click()}>
+              Gallery
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-ink-500">JPG format · max {MAX_PHOTO_MB} MB · clear close-up of the face</p>
         </div>
+        <input ref={cameraRef} type="file" accept="image/*" capture={selfie ? 'user' : 'environment'} onChange={handleFile} className="sr-only" tabIndex={-1} aria-hidden />
+        <input ref={galleryRef} type="file" accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif" onChange={handleFile} className="sr-only" tabIndex={-1} aria-hidden />
       </div>
-      <div aria-live="polite">
-        {error && <p className="mt-1.5 text-[13px] text-danger-600">{error}</p>}
-      </div>
+      <FieldError>{shown}</FieldError>
     </div>
   );
 }
 
+/** One step of the form: a heading and fields, separated from the next step by a thin line (no boxes). */
+function Section({ n, total, title, subtitle, children }) {
+  return (
+    <section id={`step-${n}`} className="pb-7 animate-fade-up">
+      <header className="mb-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{total > 1 ? `Step ${n} of ${total}` : 'Step 1'}</p>
+        <h2 className="mt-0.5 text-lg font-bold text-ink-900">{title}</h2>
+        {subtitle && <p className="text-sm text-ink-500">{subtitle}</p>}
+      </header>
+      <div className="space-y-5">{children}</div>
+    </section>
+  );
+}
+
+// ---------- validation ----------
+
+function validate(v) {
+  const e = {};
+  if (!/^[A-Za-z0-9][A-Za-z0-9/_-]{1,19}$/.test(v.employeeCode.trim())) e.employeeCode = 'Enter your employee code.';
+  const nameErr = validators.fullName(v.fullName);
+  if (nameErr) e.fullName = nameErr.replace('your full name', 'your name');
+  const phoneErr = validators.phone(v.phone);
+  if (phoneErr) e.phone = phoneErr.replace('mobile number', 'WhatsApp number');
+  if (!v.attending) e.attending = 'Please choose Yes or No.';
+  if (v.attending !== 'yes') return e;
+
+  if (!v.foodPreference) e.foodPreference = 'Choose your food preference.';
+  if (!v.photo) e.photo = 'Add a close-up photo for your event ID card.';
+  if (!v.withFamily) e.withFamily = 'Please choose Yes or No.';
+  if (v.withFamily === 'yes') {
+    if (!v.family.length) e.family = 'Add at least one family member, or choose “No”.';
+    v.family.forEach((m, i) => {
+      const k = (f) => `family.${i}.${f}`;
+      if (!m.relation) e[k('relation')] = 'Choose the relationship.';
+      if (validators.fullName(m.name)) e[k('name')] = 'Enter their name.';
+      const age = Number(m.age);
+      if (m.age === '' || !Number.isInteger(age) || age < 0 || age > 120) e[k('age')] = 'Enter age (0–120).';
+      if (m.relation === 'child' && !m.gender) e[k('gender')] = 'Choose gender.';
+      if (!m.food) e[k('food')] = 'Choose food preference.';
+      if (!m.photo) e[k('photo')] = 'Add a photo.';
+    });
+  }
+  if (!v.transportRequired) e.transportRequired = 'Please choose Yes or No.';
+  if (v.transportRequired === 'yes') {
+    if (!v.route) e.route = 'Choose your route.';
+    if (v.landmark.trim().length < 2) e.landmark = 'Enter a nearby landmark for pickup.';
+  }
+  if (v.notes.length > 300) e.notes = 'Keep this under 300 characters.';
+  return e;
+}
+
+// Order in which fields appear on the page (for focusing the first error).
+const ORDER = ['employeeCode', 'fullName', 'phone', 'attending', 'foodPreference', 'photo', 'withFamily', 'family', 'transportRequired', 'route', 'landmark', 'notes'];
+
+// Which fields belong to which step of the wizard.
+const STEP_FIELDS = {
+  1: ['employeeCode', 'fullName', 'phone', 'attending'],
+  2: ['foodPreference', 'photo'],
+  3: ['transportRequired', 'route', 'landmark', 'notes'],
+  4: ['withFamily', 'family'],
+};
+const stepOf = (key) => Number(Object.keys(STEP_FIELDS).find((n) => STEP_FIELDS[n].includes(key.split('.')[0])) || 1);
+const errorsFor = (errs, stepSet) => Object.fromEntries(Object.entries(errs).filter(([k]) => stepSet.has(stepOf(k))));
+
+const initial = {
+  employeeCode: '', fullName: '', phone: '', attending: '', foodPreference: '', photo: null,
+  withFamily: '', family: [], transportRequired: '', route: '', landmark: '', notes: '',
+};
+
+// ---------- page ----------
+
 export default function Register() {
   const navigate = useNavigate();
   const online = useOnline();
-  const [values, setValues] = useState(empty);
-  const [adults, setAdults] = useState([]);
-  const [kids, setKids] = useState([]);
+  const [v, setV] = useState(initial);
   const [errors, setErrors] = useState({});
-  const [touched, setTouched] = useState({});
-  const [photo, setPhoto] = useState(null);
-  const [photoError, setPhotoError] = useState('');
+  const [step, setStep] = useState(1);
+  const [tried, setTried] = useState(() => new Set()); // steps the user tried to leave: their errors show live
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState(null); // { tone, title, text }
-  const submittingRef = useRef(false);
-  const refs = { fullName: useRef(null), phone: useRef(null), organization: useRef(null) };
+  const [formError, setFormError] = useState(null);
+  const [routes, setRoutes] = useState(null);
+  const [declined, setDeclined] = useState(null); // name, after a "No" is saved
+  const busyRef = useRef(false);
+  const topRef = useRef(null);
+  const refs = useRef({});
+  const ref = (k) => (el) => { refs.current[k] = el; };
 
-  const validate = (name, v) => validators[name](v ?? values[name]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    api('/form-options', { signal: ctrl.signal }).then((d) => setRoutes(d.routes || [])).catch(() => setRoutes([]));
+    return () => ctrl.abort();
+  }, []);
 
-  function onChange(e) {
-    const { name, value } = e.target;
-    setValues((s) => ({ ...s, [name]: value }));
-    // Once a field has been touched, re-validate live so errors clear as the user fixes them.
-    if (touched[name]) setErrors((s) => ({ ...s, [name]: validate(name, value) }));
+  // Once a step has been checked, its errors update live as fields are fixed.
+  const set = (patch) => setV((cur) => {
+    const next = { ...cur, ...patch };
+    if (tried.size) setErrors(errorsFor(validate(next), tried));
+    return next;
+  });
+
+  function focusField(key) {
+    // Wait for the step to render before focusing.
+    requestAnimationFrame(() => {
+      const el = refs.current[key];
+      el?.focus?.({ preventScroll: true });
+      el?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    });
   }
-
-  function onBlur(e) {
-    const { name, value } = e.target;
-    setTouched((s) => ({ ...s, [name]: true }));
-    setErrors((s) => ({ ...s, [name]: value || touched[name] || s[name] ? validate(name, value) : '' }));
+  function goTo(n) {
+    setStep(n);
+    setFormError(null);
+    topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+  const firstKey = (keys) => keys.sort((a, b) => ORDER.indexOf(a.split('.')[0]) - ORDER.indexOf(b.split('.')[0]) || a.localeCompare(b, undefined, { numeric: true }))[0];
+
+  /** Checks the current step; moves on if it is complete. */
+  function next() {
+    const nowTried = new Set(tried).add(step);
+    setTried(nowTried);
+    const all = validate(v);
+    setErrors(errorsFor(all, nowTried));
+    const bad = Object.keys(all).filter((k) => stepOf(k) === step);
+    if (bad.length) { focusField(firstKey(bad)); return; }
+    goTo(step + 1);
+  }
+  const setMember = (i, patch) => set({ family: v.family.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
+
+  const yes = v.attending === 'yes';
+  const isFinal = v.attending === 'no' || (yes && step === 4);
+  const usedRelations = new Set(v.family.filter((m) => m.relation && m.relation !== 'child').map((m) => m.relation));
 
   async function onSubmit(e) {
     e.preventDefault();
-    if (submittingRef.current) return;
+    if (busyRef.current) return;
+    if (!isFinal) { next(); return; } // Enter key / Next on an earlier step
     setFormError(null);
+    const allSteps = new Set([1, 2, 3, 4]);
+    setTried(allSteps);
+    const errs = validate(v);
+    setErrors(errs);
+    const keys = Object.keys(errs);
+    if (keys.length) {
+      const first = firstKey(keys);
+      goTo(stepOf(first));
+      focusField(first);
+      return;
+    }
+    if (navigator.onLine === false) { setFormError({ offline: true }); return; }
 
-    const next = Object.fromEntries(FIELDS.map((f) => [f, validate(f)]));
-    setErrors(next);
-    setTouched(Object.fromEntries(FIELDS.map((f) => [f, true])));
-    const firstBad = FIELDS.find((f) => next[f]);
-    if (firstBad) {
-      refs[firstBad].current?.focus();
-      return;
-    }
-    if ([...adults, ...kids].some((m) => validators.fullName(m.name))) {
-      setFormError({ title: 'Check family members', text: 'Enter a name of 2–80 characters for each family member.' });
-      return;
-    }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setFormError({ offline: true });
-      return;
-    }
-
-    submittingRef.current = true;
+    busyRef.current = true;
     setSubmitting(true);
     try {
-      const body = {
-        fullName: values.fullName.trim().replace(/\s+/g, ' '),
-        phone: values.phone.trim(),
-        adults, kids,
-        ...(values.organization.trim() ? { organization: values.organization.trim() } : {}),
-        ...(photo ? { photo } : {}),
+      const base = { employeeCode: v.employeeCode.trim(), fullName: v.fullName.trim().replace(/\s+/g, ' '), phone: v.phone.trim(), attending: v.attending };
+      const body = !yes ? base : {
+        ...base,
+        foodPreference: v.foodPreference,
+        photo: v.photo,
+        withFamily: v.withFamily,
+        family: v.withFamily === 'yes' ? v.family.map(({ relation, name, age, gender, food, photo }) => ({ relation, name: name.trim(), age: Number(age), ...(gender ? { gender } : {}), food, photo })) : [],
+        transportRequired: v.transportRequired,
+        ...(v.transportRequired === 'yes' ? { route: v.route, landmark: v.landmark.trim() } : {}),
+        ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
       };
       const res = await api('/register', { method: 'POST', body });
+      if (res.notAttending) { setDeclined(res.fullName); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       passStore.set(res);
       navigate(`/pass/${res.user.id}`, { replace: true, state: { justRegistered: true, pass: res } });
     } catch (err) {
       const status = err instanceof ApiError ? err.status : -1;
-      if (status === 0) {
-        setFormError({ offline: true });
-      } else if (status === 409 && (err.field === 'email' || err.field === 'phone')) {
-        const label = err.field === 'email' ? 'email' : 'mobile number';
+      if (status === 0) setFormError({ offline: true });
+      else if ((status === 409 || status === 400) && err.field && ORDER.includes(err.field) && err.field !== 'family') {
         setErrors((s) => ({
           ...s,
-          [err.field]: (
-            <>
-              This {label} is already registered —{' '}
-              <Link to="/find-pass" className="font-semibold underline underline-offset-2">find your pass instead</Link>.
-            </>
-          ),
+          [err.field]: status === 409 && err.field !== 'employeeCode'
+            ? <>{err.message}. <Link to="/find-pass" className="font-semibold underline underline-offset-2">Find your pass</Link></>
+            : err.message,
         }));
-        refs[err.field]?.current?.focus();
-      } else if (status === 400 && err.field && FIELDS.includes(err.field)) {
-        setErrors((s) => ({ ...s, [err.field]: err.message }));
-        refs[err.field]?.current?.focus();
-      } else if (status === 413) {
-        setPhotoError('That photo is too large. Try a different one or skip it.');
-      } else {
-        setFormError({ title: 'Registration failed', text: err.message || 'Something went wrong. Please try again.' });
-      }
+        goTo(stepOf(err.field));
+        focusField(err.field);
+      } else if (status === 413) setFormError({ title: 'Photos are too large', text: 'Please choose smaller photos and try again.' });
+      else setFormError({ title: 'Registration failed', text: err.message || 'Something went wrong. Please try again.' });
     } finally {
-      submittingRef.current = false;
+      busyRef.current = false;
       setSubmitting(false);
     }
   }
 
-  const fieldProps = (name) => ({
-    name,
-    ref: refs[name],
-    value: values[name],
-    onChange,
-    onBlur,
-    error: errors[name] || undefined,
-  });
-
-  return (
-    <PublicLayout back="/">
-      <div className="carnival-marquee mb-6 p-4 text-center"><p className="text-xs uppercase tracking-widest text-amber-200">Honda · Client event</p><ClientArtwork /></div>
-      <PageTitle
-        eyebrow="Registration"
-        title="Your family. One grand carnival."
-        subtitle="Join Namma Honda Habba. Register yourself and add up to 5 adult family members and 5 kids. Each person gets their own QR pass, linked to yours."
-      />
-
-      {(!online || formError?.offline) && <OfflineBanner what="Registration" />}
-
-      <Card className="p-5 sm:p-6 animate-fade-up [animation-delay:60ms]">
-        <form noValidate onSubmit={onSubmit} className="space-y-5" aria-busy={submitting}>
-          <TextField
-            label="Full name"
-            icon={User}
-            type="text"
-            autoComplete="name"
-            autoCapitalize="words"
-            placeholder="As on your ID"
-            enterKeyHint="next"
-            {...fieldProps('fullName')}
-          />
-          <TextField
-            label="Mobile number"
-            icon={Phone}
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="98765 43210"
-            enterKeyHint="next"
-            {...fieldProps('phone')}
-          />
-          <TextField
-            label="Organization"
-            optional
-            icon={Building2}
-            type="text"
-            autoComplete="organization"
-            placeholder="Company, college or group"
-            enterKeyHint="done"
-            {...fieldProps('organization')}
-          />
-
-          <FamilySection title="Adult family members" members={adults} onChange={setAdults} adult />
-          <FamilySection title="Kids" members={kids} onChange={setKids} />
-
-          <PhotoPicker photo={photo} onChange={setPhoto} error={photoError} setError={setPhotoError} />
-
-          {formError && !formError.offline && (
-            <Alert title={formError.title}>{formError.text}</Alert>
-          )}
-
-          <Button type="submit" size="lg" loading={submitting} className="w-full">
-            {submitting ? 'Creating your pass…' : (<>Get my QR pass <ArrowRight className="size-4" /></>)}
-          </Button>
-
-          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-500">
-            <Lock className="size-3.5" /> Your details are only used to verify you at this event.
-          </p>
-        </form>
-      </Card>
-
-      <p className="mt-6 text-center text-sm text-ink-600">
-        Already registered?{' '}
-        <Link to="/find-pass" className="font-semibold text-brand-700 hover:underline underline-offset-2">Find my pass</Link>
-      </p>
-    </PublicLayout>
-  );
-}
-
-const RELATIONSHIPS = ['wife', 'husband', 'mother', 'father', 'uncle', 'aunt', 'brother', 'sister', 'grandparent', 'other'];
-function FamilySection({ title, members, onChange, adult = false }) {
-  function update(index, key, value) {
-    onChange(members.map((member, i) => i === index ? { ...member, [key]: value } : member));
+  if (declined) {
+    return (
+      <PublicLayout back="/">
+        <Card className="p-6 sm:p-8 text-center animate-fade-up">
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><HeartHandshake className="size-8" /></div>
+          <h1 className="mt-4 text-2xl font-extrabold text-ink-900">Thank you, {declined}</h1>
+          <p className="mt-2 text-ink-600">Your response has been recorded: <strong>not attending</strong>. We'll miss you!</p>
+          <p className="mt-4 text-sm text-ink-500">Plans changed? Fill in the form again and choose “Yes”.</p>
+          <Button className="mt-6" variant="secondary" onClick={() => { setDeclined(null); setV(initial); setStep(1); setTried(new Set()); setErrors({}); }}>Back to the form</Button>
+        </Card>
+      </PublicLayout>
+    );
   }
+
+  const familyCount = v.withFamily === 'yes' ? v.family.length : 0;
+
+  // Progress shown beside the form on large screens.
+  const live = validate(v);
+  const has = (...keys) => Object.keys(live).some((k) => keys.includes(k.split('.')[0]));
+  const steps = [
+    { n: 1, label: 'Your details', done: !has('employeeCode', 'fullName', 'phone', 'attending') },
+    { n: 2, label: 'About you', done: yes && !has('foodPreference', 'photo') },
+    { n: 3, label: 'Transport & needs', done: yes && !has('transportRequired', 'route', 'landmark', 'notes') },
+    { n: 4, label: familyCount ? `Family · ${familyCount}` : 'Family', done: yes && !has('withFamily', 'family') },
+  ].map((st) => ({ ...st, off: st.n > 1 && !yes, skipped: st.n > 1 && v.attending === 'no' }));
+  // A step can be opened from the list once every step before it is complete.
+  const reachable = (n) => n === 1 || (yes && Object.keys(live).every((k) => stepOf(k) >= n));
+  const stepErrors = Object.keys(errors).filter((k) => stepOf(k) === step).length;
+
+  const submitLabel = submitting ? 'Submitting…' : v.attending === 'no' ? 'Submit response' : (
+    <>Register{familyCount ? ` me + ${familyCount}` : ''} <ArrowRight className="size-4" /></>
+  );
+
   return (
-    <fieldset className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-4">
-      <legend className="px-2 font-bold text-ink-900">{title} · {members.length}/5</legend>
-      <p className="text-sm text-ink-600">Optional · Add up to 5 {adult ? 'additional adults' : 'children'}.</p>
-      {members.map((member, index) => (
-        <div key={index} className="space-y-3 rounded-xl bg-white p-3 ring-1 ring-amber-100">
-          <TextField label={`${adult ? 'Adult' : 'Child'} ${index + 1} name`} value={member.name} maxLength={80} onChange={(e) => update(index, 'name', e.target.value)} />
-          {adult && <label className="block text-sm font-medium text-ink-700">Relationship
-            <select className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 h-12" value={member.relationship} onChange={(e) => update(index, 'relationship', e.target.value)}>
-              {RELATIONSHIPS.map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
-            </select>
-          </label>}
-          <button type="button" className="text-sm font-semibold text-danger-600" aria-label={`Remove ${adult ? 'adult' : 'child'} ${index + 1}`} onClick={() => onChange(members.filter((_, i) => i !== index))}>Remove</button>
+    <PublicLayout back="/" wide>
+      <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl bg-white ring-1 ring-slate-200/80 shadow-[var(--shadow-card)] lg:grid lg:grid-cols-[19rem_minmax(0,1fr)] animate-fade-up">
+        {/* Left: event and progress */}
+        <aside className="bg-[radial-gradient(120%_70%_at_0%_0%,#234f7a,#0b2340_55%,#081b34)] px-6 py-7 text-white sm:px-8 lg:py-10">
+          <div className="lg:sticky lg:top-24">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-200/90">Honda · Foundation Day</p>
+            <p className="mt-2 font-serif text-2xl font-bold leading-tight text-amber-100">Namma <span className="text-red-400">Honda</span> Habba</p>
+            <h1 className="mt-6 text-xl font-bold leading-snug">Associate registration</h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-white/70">Takes about 2 minutes. You and each family member get a QR pass once approved.</p>
+
+            <ol className="mt-8 hidden space-y-1 lg:block">
+              {steps.map((st) => (
+                <li key={st.n}>
+                  <button type="button" disabled={st.off || !reachable(st.n)} onClick={() => goTo(st.n)} aria-current={st.n === step ? 'step' : undefined}
+                    className={cx('flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm transition enabled:hover:bg-white/5 disabled:cursor-default', st.n === step && 'bg-white/10')}>
+                    <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold',
+                      st.n === step ? 'bg-amber-300 text-ink-900' : st.done ? 'bg-success-500 text-white' : st.off ? 'text-white/30 ring-1 ring-white/15' : 'bg-white/10 text-white ring-1 ring-white/25')}>
+                      {st.done && st.n !== step ? <CheckCircle2 className="size-4" /> : st.n}
+                    </span>
+                    <span className={cx('flex-1 font-medium', st.off ? 'text-white/35' : 'text-white', st.skipped && 'line-through')}>{st.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+
+            <p className="mt-8 hidden text-sm text-white/70 lg:block">
+              Already registered? <Link to="/find-pass" className="font-semibold text-amber-200 hover:underline underline-offset-2">Find my pass</Link>
+            </p>
+          </div>
+        </aside>
+
+        {/* Right: the form */}
+        <div className="min-w-0 px-5 py-7 sm:px-8 lg:px-10 lg:py-10">
+          {(!online || formError?.offline) && <OfflineBanner what="Registration" />}
+
+          <form id="register-form" noValidate onSubmit={onSubmit} aria-busy={submitting} ref={topRef} className="scroll-mt-24">
+            {/* Phones: progress bar instead of the step list */}
+            {yes && (
+              <div className="mb-6 flex gap-1.5 lg:hidden" aria-hidden>
+                {[1, 2, 3, 4].map((n) => <span key={n} className={cx('h-1.5 flex-1 rounded-full', n <= step ? 'bg-brand-600' : 'bg-slate-200')} />)}
+              </div>
+            )}
+            <div key={step} className="min-h-[22rem]">
+            {step === 1 && <Section n={1} total={yes ? 4 : 1} title="Your details">
+              <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">
+                <TextField label="Employee code" icon={Hash} ref={ref('employeeCode')} value={v.employeeCode} autoCapitalize="characters" autoComplete="off" placeholder="e.g. HN12345" maxLength={20}
+                  onChange={(e) => set({ employeeCode: e.target.value.toUpperCase() })} error={errors.employeeCode} />
+                <TextField label="Associate name" icon={User} ref={ref('fullName')} value={v.fullName} autoComplete="name" autoCapitalize="words" placeholder="As per company records" maxLength={80}
+                  onChange={(e) => set({ fullName: e.target.value })} error={errors.fullName} />
+                <TextField label="WhatsApp mobile number" icon={Phone} ref={ref('phone')} value={v.phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210"
+                  hint="Your QR pass will be shared here." onChange={(e) => set({ phone: e.target.value })} error={errors.phone} />
+                <Choice label="Are you willing to attend Foundation Day?" name="attending" value={v.attending} options={YES_NO} innerRef={ref('attending')}
+                  onChange={(x) => set({ attending: x })} error={errors.attending} />
+              </div>
+              {!v.attending && (
+                <p className="text-sm text-ink-500">Choose <strong className="text-ink-700">Yes</strong> to add your food preference, photo, transport and family. Choose <strong className="text-ink-700">No</strong> to just record your response.</p>
+              )}
+              {v.attending === 'no' && (
+                <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm text-ink-600">
+                  <HeartHandshake className="mt-0.5 size-5 shrink-0 text-brand-600" />
+                  <p><strong className="text-ink-900">Not attending this time?</strong> We'll record your response; no pass is created. If your plans change, fill in the form again and choose “Yes”.</p>
+                </div>
+              )}
+            </Section>}
+
+            {yes && (
+              <>
+                {step === 2 && <Section n={2} total={4} title="About you" subtitle="For your event ID card and meals">
+                  <div className="grid gap-x-5 gap-y-5 md:grid-cols-2 md:items-start">
+                    <Choice label="Associate food preference" name="food" value={v.foodPreference} options={FOOD} innerRef={ref('foodPreference')}
+                      onChange={(x) => set({ foodPreference: x })} error={errors.foodPreference} />
+                    <PhotoField label="Close-up picture for event ID card" selfie value={v.photo} innerRef={ref('photo')}
+                      onChange={(photo) => set({ photo })} error={errors.photo} />
+                  </div>
+                </Section>}
+
+                {step === 3 && <Section n={3} total={4} title="Transport & needs">
+                  <div className="grid gap-x-5 gap-y-5 md:grid-cols-3 md:items-start">
+                    <Choice label="Transport required?" name="transport" value={v.transportRequired} options={YES_NO} innerRef={ref('transportRequired')}
+                      onChange={(x) => set({ transportRequired: x })} error={errors.transportRequired} />
+                    {v.transportRequired === 'yes' && (
+                      <>
+                        <Select label="Route name" icon={Bus} value={v.route} innerRef={ref('route')} error={errors.route}
+                          placeholder={routes === null ? 'Loading…' : 'Select route'} options={(routes || []).map((r) => ({ id: r, label: r }))}
+                          onChange={(route) => set({ route })} />
+                        <TextField label="Nearby landmark" icon={MapPin} ref={ref('landmark')} value={v.landmark} maxLength={120} placeholder="For pickup"
+                          onChange={(e) => set({ landmark: e.target.value })} error={errors.landmark} />
+                      </>
+                    )}
+                  </div>
+                  <div>
+                      <label htmlFor="notes" className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-ink-800">
+                        Accessibility needs or food allergies <span className="text-xs font-normal text-ink-400">Optional</span>
+                      </label>
+                      <textarea id="notes" ref={ref('notes')} rows={2} maxLength={300} value={v.notes} onChange={(e) => set({ notes: e.target.value })}
+                        placeholder="e.g. wheelchair access, nut allergy"
+                        className="w-full resize-none rounded-xl bg-white p-3 text-base text-ink-900 placeholder:text-ink-400 ring-1 ring-slate-200 outline-none focus:ring-2 focus:ring-brand-500" />
+                  </div>
+                </Section>}
+
+                {step === 4 && <Section n={4} total={4} title="Family" subtitle={`Up to ${MAX_FAMILY} family members, each gets their own pass`}>
+                  <div className="md:max-w-md">
+                    <Choice label="Are you coming along with your family?" name="withFamily" value={v.withFamily} options={YES_NO} innerRef={ref('withFamily')}
+                      onChange={(x) => set({ withFamily: x, family: x === 'yes' && !v.family.length ? [emptyMember()] : v.family })} error={errors.withFamily} />
+                  </div>
+
+                  {v.withFamily === 'yes' && (
+                    <div className="space-y-3">
+                      {v.family.map((m, i) => {
+                        const err = (f) => errors[`family.${i}.${f}`];
+                        const childNo = m.relation === 'child' ? v.family.slice(0, i + 1).filter((x) => x.relation === 'child').length : 0;
+                        return (
+                          <div key={m.key} className="rounded-xl border border-slate-200 p-4 animate-fade-up">
+                            <div className="mb-3 flex items-center gap-2">
+                              <span className="grid size-6 place-items-center rounded-full bg-slate-100 text-xs font-bold text-ink-600">{i + 1}</span>
+                              <p className="flex-1 font-semibold text-ink-900">
+                                {m.relation ? (childNo ? `Child ${childNo}` : RELATIONS.find((r) => r.id === m.relation).label) : 'Family member'}
+                                {m.name.trim() && <span className="font-normal text-ink-500"> · {m.name.trim()}</span>}
+                              </p>
+                              <button type="button" onClick={() => set({ family: v.family.filter((_, j) => j !== i) })} aria-label={`Remove family member ${i + 1}`}
+                                className="grid size-8 place-items-center rounded-lg text-ink-400 transition hover:bg-danger-50 hover:text-danger-600"><Trash2 className="size-4" /></button>
+                            </div>
+                            {/* Row 1: who they are. Row 2: food (+ gender for children) beside the photo. */}
+                            <div className="grid gap-4 sm:grid-cols-3">
+                              <Select label="Relationship" value={m.relation} placeholder="Select" innerRef={ref(`family.${i}.relation`)} error={err('relation')}
+                                options={RELATIONS.map((r) => ({ ...r, disabled: r.id !== 'child' && r.id !== m.relation && usedRelations.has(r.id) }))}
+                                onChange={(relation) => setMember(i, { relation })} />
+                              <TextField label="Name" ref={ref(`family.${i}.name`)} value={m.name} autoCapitalize="words" maxLength={80} placeholder="Full name"
+                                onChange={(e) => setMember(i, { name: e.target.value })} error={err('name')} />
+                              <TextField label="Age" ref={ref(`family.${i}.age`)} value={m.age} type="number" inputMode="numeric" min={0} max={120} placeholder="Years"
+                                onChange={(e) => setMember(i, { age: e.target.value.replace(/\D/g, '').slice(0, 3) })} error={err('age')} />
+                            </div>
+                            <div className="mt-4 grid gap-4 md:grid-cols-2 md:items-start">
+                              <div className="space-y-4">
+                                <Choice label="Food preference" name={`food-${m.key}`} value={m.food} options={FOOD} size="sm" innerRef={ref(`family.${i}.food`)}
+                                  onChange={(food) => setMember(i, { food })} error={err('food')} />
+                                {m.relation === 'child' && (
+                                  <Choice label="Gender" name={`gender-${m.key}`} value={m.gender} options={GENDERS} columns={3} size="sm" innerRef={ref(`family.${i}.gender`)}
+                                    onChange={(gender) => setMember(i, { gender })} error={err('gender')} />
+                                )}
+                              </div>
+                              <PhotoField label="Photo" compact value={m.photo} innerRef={ref(`family.${i}.photo`)}
+                                onChange={(photo) => setMember(i, { photo })} error={err('photo')} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {errors.family && <div ref={ref('family')}><FieldError>{errors.family}</FieldError></div>}
+                      <Button type="button" variant="secondary" icon={Plus} className="w-full border-dashed" disabled={v.family.length >= MAX_FAMILY}
+                        onClick={() => set({ family: [...v.family, emptyMember()] })}>
+                        {v.family.length >= MAX_FAMILY ? `Maximum ${MAX_FAMILY} family members` : `Add family member (${v.family.length}/${MAX_FAMILY})`}
+                      </Button>
+                    </div>
+                  )}
+                </Section>}
+              </>
+            )}
+            </div>
+
+            {formError && !formError.offline && <Alert title={formError.title}>{formError.text}</Alert>}
+
+            {/* Navigation row */}
+            <div className="flex items-start gap-3 border-t border-slate-100 pt-6">
+              {step > 1 ? (
+                <Button type="button" variant="secondary" size="lg" icon={ArrowLeft} onClick={() => goTo(step - 1)} disabled={submitting}>Back</Button>
+              ) : (
+                <p className="hidden items-center gap-1.5 text-xs text-ink-500 sm:flex"><Lock className="size-3.5" /> Your details are only used for this event.</p>
+              )}
+              <div className="ml-auto flex flex-col items-end gap-1">
+                <Button type="submit" size="lg" loading={submitting} className="min-w-40 sm:min-w-52">
+                  {isFinal ? submitLabel : <>Next <ArrowRight className="size-4" /></>}
+                </Button>
+                {stepErrors > 0 && <p className="text-[13px] text-danger-600">{stepErrors} field{stepErrors === 1 ? ' needs' : 's need'} attention</p>}
+              </div>
+            </div>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-ink-600 lg:hidden">
+            Already registered?{' '}
+            <Link to="/find-pass" className="font-semibold text-brand-700 hover:underline underline-offset-2">Find my pass</Link>
+          </p>
         </div>
-      ))}
-      <Button type="button" variant="secondary" className="w-full" disabled={members.length >= 5} onClick={() => onChange([...members, { name: '', ...(adult ? { relationship: 'wife' } : {}) }])}>Add {adult ? 'adult family member' : 'child'}</Button>
-    </fieldset>
+      </div>
+    </PublicLayout>
   );
 }

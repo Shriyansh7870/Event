@@ -42,14 +42,19 @@ test('whatsapp sending, full user list and pass links', async () => {
     const token = await signStaffToken({ _id: '000000000000000000000001', username: 'admin', role: 'admin' });
     const verifier = await signStaffToken({ _id: '000000000000000000000002', username: 'gate', role: 'verifier' });
     const path = `/admin/users/${reg.user.id}/whatsapp`;
+    assert.equal(reg.qrToken, null);
+    assert.equal((await req(`/admin/users/${reg.user.id}/approval`, { token, body: { decision: 'approved' } })).status, 200);
+    reg.qrToken = (await req('/pass/status', { body: { id: reg.user.id, phone: '9876543210' } })).body.qrToken;
+    assert.ok(reg.qrToken);
     const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString('base64');
 
     const pages = await Promise.all(Array.from({ length: 13 }, (_, i) => req(`/admin/users?page=${i + 1}`, { token })));
-    assert.deepEqual([pages[0].body.items.length, pages[12].body.items.length, pages[0].body.total, pages[0].body.pages], [12, 8, 152, 13]);
-    assert.equal(new Set(pages.flatMap((r) => r.body.items.map((u) => u.id))).size, 152);
+    assert.deepEqual([pages[0].body.items.length, pages[12].body.items.length, pages[0].body.total, pages[0].body.pages], [12, 7, 151, 13]); // one row per registration: Asha's child is nested
+    assert.equal(pages.flatMap((r) => r.body.items).find((u) => u.id === reg.user.id).members.length, 1);
+    assert.equal(new Set(pages.flatMap((r) => r.body.items.map((u) => u.id))).size, 151);
     await User.insertMany([['amit K', 1], ['Zoya', 2], ['7 Star', 3]].map(([fullName, i]) => ({ fullName, phone: String(8100000000 + i), code: `L${i}` })));
     const names = async (qs) => (await req(`/admin/users?${qs}`, { token })).body.items.map((u) => u.fullName);
-    assert.deepEqual((await names('')).slice(0, 3), ['7 Star', 'amit K', 'Asha Rao']);
+    assert.deepEqual((await names('')).slice(0, 3), ['7 Star', 'Zoya', 'amit K']); // newest first
     assert.ok((await User.collection.indexes()).some((i) => i.key.fullName));
     assert.equal((await req('/admin/users?limit=500', { token })).body.items.length, 100);
     assert.equal((await req(path, { body: { image } })).status, 401);

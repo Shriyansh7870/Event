@@ -20,4 +20,5 @@ const make = (limit, windowMs, message) =>
 const FIFTEEN_MIN = 15 * 60 * 1000;
 export const registerLimiter = make(30, FIFTEEN_MIN, 'Too many registrations from this network, please try again later');
 export const lookupLimiter = make(30, FIFTEEN_MIN, 'Too many lookups, please try again later');
+export const statusLimiter = make(150, FIFTEEN_MIN, 'Too many requests, please try again later');
 export const loginLimiter = make(20, FIFTEEN_MIN, 'Too many login attempts, please try again later');

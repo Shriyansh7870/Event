@@ -3,8 +3,9 @@ import { Checkin } from './Checkin.js';
 import { Device } from './Device.js';
 import { Staff } from './Staff.js';
 import { Batch } from './Batch.js';
+import { NotAttending } from './NotAttending.js';
 
-export { User, Checkin, Device, Staff, Batch };
+export { User, Checkin, Device, Staff, Batch, NotAttending };
 
 /** Build indexes before serving traffic (unique indexes back the 409 / idempotency logic). */
 export async function initModels() {
@@ -20,5 +21,6 @@ export async function initModels() {
     if (err.code !== 26) throw err; // Collection does not exist on a fresh database.
   }
   await User.createIndexes();
-  await Promise.all([User.init(), Checkin.init(), Device.init(), Staff.init(), Batch.init()]);
+  await NotAttending.createIndexes();
+  await Promise.all([User.init(), NotAttending.init(), Checkin.init(), Device.init(), Staff.init(), Batch.init()]);
 }
