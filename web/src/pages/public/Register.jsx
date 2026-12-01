@@ -4,13 +4,27 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle, ArrowLeft, ArrowRight, Bus, Camera, CheckCircle2, Hash, ImagePlus, Leaf, Lock, MapPin, Phone, Plus,
-  Trash2, User, Users, Drumstick, HeartHandshake,
+  Trash2, User, Users, Drumstick, HeartHandshake, Headset, ScrollText,
 } from 'lucide-react';
 import { Button, Card, Spinner, cx } from '../../components/ui.jsx';
 import { api, ApiError } from '../../lib/api.js';
 import { passStore } from '../../lib/passStore.js';
 import { compressImage } from '../../lib/image.js';
+import { EVENT } from '../../lib/event.js';
+import { useLang } from '../../lib/i18n.jsx';
+import { DEADLINE } from '../../lib/guidelines.js';
+import { GuidelinesDialog, useGuidelinesOnOpen } from './Guidelines.jsx';
 import { PublicLayout, TextField, Alert, OfflineBanner, useOnline, validators } from './shared.jsx';
+
+/** Text in the language chosen in the header (English or Kannada). */
+function Bi({ en }) {
+  const { t } = useLang();
+  return t(en);
+}
+const bi = (en) => <Bi en={en} />;
+
+const DECLARATION_EN = `I hereby declare that the information provided above is true and correct to the best of my knowledge. I consent to Honda Motorcycle & Scooter India (HMSI) and its event partners collecting and using these details and photographs for registration, identification, entry, transport and meal arrangements for ${'Honda Foundation Day 2026'}.`;
+const DECLARATION_KN = 'ಮೇಲೆ ನೀಡಿರುವ ಮಾಹಿತಿ ನನ್ನ ತಿಳುವಳಿಕೆಯ ಮಟ್ಟಿಗೆ ಸತ್ಯ ಮತ್ತು ಸರಿಯಾಗಿದೆ ಎಂದು ನಾನು ಘೋಷಿಸುತ್ತೇನೆ. ಹೋಂಡಾ ಫೌಂಡೇಶನ್ ಡೇ 2026 ರ ನೋಂದಣಿ, ಗುರುತಿಸುವಿಕೆ, ಪ್ರವೇಶ, ಸಾರಿಗೆ ಮತ್ತು ಊಟದ ವ್ಯವಸ್ಥೆಗಾಗಿ ಈ ವಿವರಗಳು ಮತ್ತು ಭಾವಚಿತ್ರಗಳನ್ನು ಹೋಂಡಾ ಮೋಟಾರ್‌ಸೈಕಲ್ ಮತ್ತು ಸ್ಕೂಟರ್ ಇಂಡಿಯಾ (HMSI) ಮತ್ತು ಅದರ ಕಾರ್ಯಕ್ರಮ ಪಾಲುದಾರರು ಸಂಗ್ರಹಿಸಲು ಮತ್ತು ಬಳಸಲು ನಾನು ಒಪ್ಪಿಗೆ ನೀಡುತ್ತೇನೆ.';
 
 const MAX_FAMILY = 5;
 const MAX_PHOTO_MB = 5;
@@ -21,18 +35,20 @@ const RELATIONS = [
   { id: 'child', label: 'Child' },
 ];
 const FOOD = [
-  { id: 'veg', label: 'Veg', icon: Leaf, tone: 'text-success-600' },
-  { id: 'nonveg', label: 'Non-veg', icon: Drumstick, tone: 'text-danger-600' },
+  { id: 'veg', label: bi('Veg'), icon: Leaf, tone: 'text-success-600' },
+  { id: 'nonveg', label: bi('Non-veg'), icon: Drumstick, tone: 'text-danger-600' },
 ];
-const YES_NO = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
-const GENDERS = [{ id: 'male', label: 'Male' }, { id: 'female', label: 'Female' }, { id: 'other', label: 'Other' }];
+const YES_NO = [{ id: 'yes', label: bi('Yes') }, { id: 'no', label: bi('No') }];
+const GENDERS = [{ id: 'male', label: bi('Male') }, { id: 'female', label: bi('Female') }, { id: 'other', label: bi('Other') }];
 
 const emptyMember = () => ({ key: Math.random().toString(36).slice(2), relation: '', name: '', age: '', gender: '', food: '', photo: null });
 
 // ---------- small building blocks ----------
 
 function FieldError({ children, id }) {
+  const { t } = useLang();
   if (!children) return null;
+  if (typeof children === 'string') children = t(children);
   return (
     <p id={id} className="mt-1.5 flex items-start gap-1.5 text-[13px] text-danger-600 animate-fade-up">
       <AlertCircle className="mt-0.5 size-3.5 shrink-0" /><span>{children}</span>
@@ -45,7 +61,7 @@ function Choice({ label, name, value, onChange, options, error, hint, columns = 
   const id = useId();
   return (
     <fieldset aria-describedby={error ? `${id}-err` : undefined}>
-      <legend className="mb-2 text-sm font-semibold text-ink-800">{label}</legend>
+      <legend className="mb-2 text-sm font-semibold text-ink-800">{typeof label === 'string' ? bi(label) : label}</legend>
       {hint && <p className="-mt-1 mb-2 text-[13px] text-ink-500">{hint}</p>}
       <div className={cx('grid gap-2', columns === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
         {options.map((o, i) => {
@@ -73,16 +89,17 @@ function Choice({ label, name, value, onChange, options, error, hint, columns = 
 
 function Select({ label, value, onChange, options, placeholder, error, icon: Icon, innerRef }) {
   const id = useId();
+  const { t } = useLang();
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink-800">{label}</label>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-ink-800">{bi(label)}</label>
       <div className="relative">
         {Icon && <Icon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" />}
         <select id={id} ref={innerRef} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}
           className={cx('h-12 w-full appearance-none rounded-xl bg-white pr-10 text-base text-ink-900 ring-1 outline-none transition focus:ring-2 focus:ring-brand-500',
             Icon ? 'pl-10' : 'pl-3.5', error ? 'ring-danger-500' : 'ring-slate-200', !value && 'text-ink-400')}>
-          <option value="" disabled>{placeholder}</option>
-          {options.map((o) => <option key={o.id} value={o.id} disabled={o.disabled}>{o.label}</option>)}
+          <option value="" disabled>{t(placeholder)}</option>
+          {options.map((o) => <option key={o.id} value={o.id} disabled={o.disabled}>{t(o.label)}</option>)}
         </select>
         <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 fill-ink-400"><path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
       </div>
@@ -118,7 +135,7 @@ function PhotoField({ label, value, onChange, error, compact = false, selfie = f
   const size = compact ? 'size-16' : 'size-24';
   return (
     <div>
-      <p className="mb-2 text-sm font-semibold text-ink-800">{label}</p>
+      <p className="mb-2 text-sm font-semibold text-ink-800">{bi(label)}</p>
       <div className={cx('flex items-center gap-4 rounded-2xl p-3 ring-1', shown ? 'bg-danger-50/40 ring-danger-500/40' : 'bg-slate-50 ring-slate-200')}>
         <div className="relative shrink-0">
           {value ? (
@@ -132,13 +149,13 @@ function PhotoField({ label, value, onChange, error, compact = false, selfie = f
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-2">
             <Button ref={innerRef} type="button" variant="secondary" size="sm" icon={Camera} loading={busy} onClick={() => cameraRef.current?.click()}>
-              {value ? 'Retake' : 'Take photo'}
+              {bi(value ? 'Retake' : 'Take photo')}
             </Button>
             <Button type="button" variant="secondary" size="sm" icon={ImagePlus} disabled={busy} onClick={() => galleryRef.current?.click()}>
-              Gallery
+              {bi('Gallery')}
             </Button>
           </div>
-          <p className="mt-2 text-xs text-ink-500">JPG format · max {MAX_PHOTO_MB} MB · clear close-up of the face</p>
+          <p className="mt-2 text-xs text-ink-500">{bi('JPG format · max 5 MB · clear close-up of the face')}</p>
         </div>
         <input ref={cameraRef} type="file" accept="image/*" capture={selfie ? 'user' : 'environment'} onChange={handleFile} className="sr-only" tabIndex={-1} aria-hidden />
         <input ref={galleryRef} type="file" accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif" onChange={handleFile} className="sr-only" tabIndex={-1} aria-hidden />
@@ -150,15 +167,54 @@ function PhotoField({ label, value, onChange, error, compact = false, selfie = f
 
 /** One step of the form: a heading and fields, separated from the next step by a thin line (no boxes). */
 function Section({ n, total, title, subtitle, children }) {
+  const { t, lang } = useLang();
+  const word = lang === 'kn' ? 'ಹಂತ' : 'Step';
   return (
     <section id={`step-${n}`} className="pb-7 animate-fade-up">
       <header className="mb-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{total > 1 ? `Step ${n} of ${total}` : 'Step 1'}</p>
-        <h2 className="mt-0.5 text-lg font-bold text-ink-900">{title}</h2>
-        {subtitle && <p className="text-sm text-ink-500">{subtitle}</p>}
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{total > 1 ? (lang === 'kn' ? `${word} ${n}/${total}` : `${word} ${n} of ${total}`) : `${word} 1`}</p>
+        <h2 className="mt-0.5 text-lg font-bold text-ink-900">{bi(title)}</h2>
+        {subtitle && <p className="text-sm text-ink-500">{t(subtitle)}</p>}
       </header>
       <div className="space-y-5">{children}</div>
     </section>
+  );
+}
+
+/** Mandatory declaration & consent, at the end of the form. */
+function Consent({ checked, onChange, error, innerRef }) {
+  const { lang } = useLang();
+  return (
+    <div className="mt-2">
+      <p className="mb-2 text-sm font-semibold text-ink-800">{bi('Declaration & consent')}</p>
+      <label className={cx('flex cursor-pointer items-start gap-3 rounded-xl p-4 ring-1 transition', checked ? 'bg-success-50/60 ring-success-500/40' : error ? 'bg-danger-50/40 ring-danger-500/50' : 'bg-slate-50 ring-slate-200')}>
+        <input ref={innerRef} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-600" />
+        <span className="space-y-2 text-[13px] leading-relaxed text-ink-700">
+          <span className="block">{lang === 'kn' ? DECLARATION_KN : DECLARATION_EN}</span>
+        </span>
+      </label>
+      <FieldError>{error}</FieldError>
+    </div>
+  );
+}
+
+/** Registration support contacts (configured on the server). */
+export function Coordinators({ list, className, light = false }) {
+  const { t } = useLang();
+  return (
+    <div className={cx('rounded-xl p-4 text-sm', light ? 'bg-slate-50 ring-1 ring-slate-200 text-ink-700' : 'bg-white/5 ring-1 ring-white/10 text-white', className)}>
+      <p className="flex items-center gap-2 font-semibold"><Headset className="size-4" /> {t('Need help with registration?')}</p>
+      {list?.length ? (
+        <ul className="mt-2 space-y-1.5">
+          {list.map((c) => (
+            <li key={c.phone} className="flex items-center justify-between gap-2">
+              <span className={light ? 'text-ink-600' : 'text-white/80'}>{c.name}</span>
+              <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className={cx('font-semibold tabular-nums hover:underline', light ? 'text-brand-700' : 'text-amber-200')}>{c.phone}</a>
+            </li>
+          ))}
+        </ul>
+      ) : <p className={cx('mt-1.5 text-[13px]', light ? 'text-ink-500' : 'text-white/60')}>{t('Coordinator contact details will be shared here soon.')}</p>}
+    </div>
   );
 }
 
@@ -166,19 +222,24 @@ function Section({ n, total, title, subtitle, children }) {
 
 function validate(v) {
   const e = {};
-  if (!/^[A-Za-z0-9][A-Za-z0-9/_-]{1,19}$/.test(v.employeeCode.trim())) e.employeeCode = 'Enter your employee code.';
+  if (!/^\d{3,15}$/.test(v.employeeCode.trim())) e.employeeCode = v.employeeCode.trim() ? 'Employee ID must be numbers only (3–15 digits).' : 'Please enter your Employee ID.';
+  else if (v.idTaken) e.employeeCode = 'This Employee ID is already registered. Use “Find my pass” or contact the coordinator.';
+  if (!v.designation) e.designation = 'Select your designation.';
+  if (v.attending === 'no' && !v.consent) e.consent1 = 'Please accept the declaration to continue.';
   const nameErr = validators.fullName(v.fullName);
   if (nameErr) e.fullName = nameErr.replace('your full name', 'your name');
   const phoneErr = validators.phone(v.phone);
   if (phoneErr) e.phone = phoneErr.replace('mobile number', 'WhatsApp number');
   if (!v.attending) e.attending = 'Please choose Yes or No.';
   if (v.attending !== 'yes') return e;
+  if (!v.consent) e.consent = 'Please accept the declaration to continue.';
 
   if (!v.foodPreference) e.foodPreference = 'Choose your food preference.';
   if (!v.photo) e.photo = 'Add a close-up photo for your event ID card.';
   if (!v.withFamily) e.withFamily = 'Please choose Yes or No.';
   if (v.withFamily === 'yes') {
     if (!v.family.length) e.family = 'Add at least one family member, or choose “No”.';
+    if (v.family.filter((m) => m.relation === 'child').length > 2) e.family = 'Only 2 children (Child-1 and Child-2) can be added.';
     v.family.forEach((m, i) => {
       const k = (f) => `family.${i}.${f}`;
       if (!m.relation) e[k('relation')] = 'Choose the relationship.';
@@ -195,32 +256,32 @@ function validate(v) {
     if (!v.route) e.route = 'Choose your route.';
     if (v.landmark.trim().length < 2) e.landmark = 'Enter a nearby landmark for pickup.';
   }
-  if (v.notes.length > 300) e.notes = 'Keep this under 300 characters.';
   return e;
 }
 
 // Order in which fields appear on the page (for focusing the first error).
-const ORDER = ['employeeCode', 'fullName', 'phone', 'attending', 'foodPreference', 'photo', 'withFamily', 'family', 'transportRequired', 'route', 'landmark', 'notes'];
+const ORDER = ['employeeCode', 'designation', 'fullName', 'phone', 'attending', 'consent1', 'foodPreference', 'photo', 'withFamily', 'family', 'transportRequired', 'route', 'landmark', 'consent'];
 
 // Which fields belong to which step of the wizard.
 const STEP_FIELDS = {
-  1: ['employeeCode', 'fullName', 'phone', 'attending'],
+  1: ['employeeCode', 'designation', 'fullName', 'phone', 'attending', 'consent1'],
   2: ['foodPreference', 'photo'],
-  3: ['transportRequired', 'route', 'landmark', 'notes'],
-  4: ['withFamily', 'family'],
+  3: ['transportRequired', 'route', 'landmark'],
+  4: ['withFamily', 'family', 'consent'],
 };
 const stepOf = (key) => Number(Object.keys(STEP_FIELDS).find((n) => STEP_FIELDS[n].includes(key.split('.')[0])) || 1);
 const errorsFor = (errs, stepSet) => Object.fromEntries(Object.entries(errs).filter(([k]) => stepSet.has(stepOf(k))));
 
 const initial = {
-  employeeCode: '', fullName: '', phone: '', attending: '', foodPreference: '', photo: null,
-  withFamily: '', family: [], transportRequired: '', route: '', landmark: '', notes: '',
+  employeeCode: '', designation: '', idTaken: false, consent: false, fullName: '', phone: '', attending: '', foodPreference: '', photo: null,
+  withFamily: '', family: [], transportRequired: '', route: '', landmark: '',
 };
 
 // ---------- page ----------
 
 export default function Register() {
   const navigate = useNavigate();
+  const { t, lang } = useLang();
   const online = useOnline();
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -228,7 +289,9 @@ export default function Register() {
   const [tried, setTried] = useState(() => new Set()); // steps the user tried to leave: their errors show live
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
-  const [routes, setRoutes] = useState(null);
+  const [options, setOptions] = useState({}); // routes, designations, coordinators
+  const routes = options.routes ?? null;
+  const [idCheck, setIdCheck] = useState(''); // '' | 'checking' | 'ok' | 'taken'
   const [declined, setDeclined] = useState(null); // name, after a "No" is saved
   const busyRef = useRef(false);
   const topRef = useRef(null);
@@ -237,9 +300,30 @@ export default function Register() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    api('/form-options', { signal: ctrl.signal }).then((d) => setRoutes(d.routes || [])).catch(() => setRoutes([]));
+    api('/form-options', { signal: ctrl.signal }).then((d) => setOptions(d || {})).catch(() => setOptions({ routes: [], designations: [], coordinators: [] }));
     return () => ctrl.abort();
   }, []);
+
+  // Live duplicate check of the employee ID (debounced).
+  const idValid = /^\d{3,15}$/.test(v.employeeCode);
+  useEffect(() => {
+    if (!idValid) { setIdCheck(''); return undefined; }
+    setIdCheck('checking');
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      api(`/employee-code/${v.employeeCode}`, { signal: ctrl.signal })
+        .then((d) => {
+          setIdCheck(d.available ? 'ok' : 'taken');
+          if (!d.available) {
+            setV((cur) => (cur.employeeCode === v.employeeCode ? { ...cur, idTaken: true } : cur));
+            setTried((cur) => new Set(cur).add(1));
+            setErrors((cur) => ({ ...cur, employeeCode: 'This Employee ID is already registered. Use “Find my pass” or contact the coordinator.' }));
+          }
+        })
+        .catch(() => setIdCheck(''));
+    }, 400);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [v.employeeCode, idValid]);
 
   // Once a step has been checked, its errors update live as fields are fixed.
   const set = (patch) => setV((cur) => {
@@ -271,6 +355,7 @@ export default function Register() {
     setErrors(errorsFor(all, nowTried));
     const bad = Object.keys(all).filter((k) => stepOf(k) === step);
     if (bad.length) { focusField(firstKey(bad)); return; }
+    if (step === 1 && idCheck === 'checking') return; // wait for the duplicate check
     goTo(step + 1);
   }
   const setMember = (i, patch) => set({ family: v.family.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
@@ -278,6 +363,8 @@ export default function Register() {
   const yes = v.attending === 'yes';
   const isFinal = v.attending === 'no' || (yes && step === 4);
   const usedRelations = new Set(v.family.filter((m) => m.relation && m.relation !== 'child').map((m) => m.relation));
+  const childCount = v.family.filter((m) => m.relation === 'child').length; // max 2: Child-1 and Child-2
+  const [showRules, closeRules, openRules] = useGuidelinesOnOpen(); // opens every time the registration page loads
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -300,7 +387,7 @@ export default function Register() {
     busyRef.current = true;
     setSubmitting(true);
     try {
-      const base = { employeeCode: v.employeeCode.trim(), fullName: v.fullName.trim().replace(/\s+/g, ' '), phone: v.phone.trim(), attending: v.attending };
+      const base = { employeeCode: v.employeeCode.trim(), designation: v.designation, consent: v.consent, fullName: v.fullName.trim().replace(/\s+/g, ' '), phone: v.phone.trim(), attending: v.attending };
       const body = !yes ? base : {
         ...base,
         foodPreference: v.foodPreference,
@@ -309,7 +396,6 @@ export default function Register() {
         family: v.withFamily === 'yes' ? v.family.map(({ relation, name, age, gender, food, photo }) => ({ relation, name: name.trim(), age: Number(age), ...(gender ? { gender } : {}), food, photo })) : [],
         transportRequired: v.transportRequired,
         ...(v.transportRequired === 'yes' ? { route: v.route, landmark: v.landmark.trim() } : {}),
-        ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
       };
       const res = await api('/register', { method: 'POST', body });
       if (res.notAttending) { setDeclined(res.fullName); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -318,7 +404,7 @@ export default function Register() {
     } catch (err) {
       const status = err instanceof ApiError ? err.status : -1;
       if (status === 0) setFormError({ offline: true });
-      else if ((status === 409 || status === 400) && err.field && ORDER.includes(err.field) && err.field !== 'family') {
+      else if ((status === 409 || status === 400) && err.field && (ORDER.includes(err.field) || err.field === 'consent') && err.field !== 'family') {
         setErrors((s) => ({
           ...s,
           [err.field]: status === 409 && err.field !== 'employeeCode'
@@ -340,10 +426,11 @@ export default function Register() {
       <PublicLayout back="/">
         <Card className="p-6 sm:p-8 text-center animate-fade-up">
           <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><HeartHandshake className="size-8" /></div>
-          <h1 className="mt-4 text-2xl font-extrabold text-ink-900">Thank you, {declined}</h1>
-          <p className="mt-2 text-ink-600">Your response has been recorded: <strong>not attending</strong>. We'll miss you!</p>
-          <p className="mt-4 text-sm text-ink-500">Plans changed? Fill in the form again and choose “Yes”.</p>
-          <Button className="mt-6" variant="secondary" onClick={() => { setDeclined(null); setV(initial); setStep(1); setTried(new Set()); setErrors({}); }}>Back to the form</Button>
+          <h1 className="mt-4 text-2xl font-extrabold text-ink-900">{t('Thank you')}, {declined}</h1>
+          <p className="mt-2 text-ink-600">{lang === 'kn' ? 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ದಾಖಲಾಗಿದೆ: ಹಾಜರಾಗುತ್ತಿಲ್ಲ.' : <>Your response has been recorded: <strong>not attending</strong>. We'll miss you!</>}</p>
+          <p className="mt-4 text-sm text-ink-500">{lang === 'kn' ? 'ಯೋಜನೆ ಬದಲಾಯಿತೇ? ಫಾರ್ಮ್ ಮತ್ತೆ ಭರ್ತಿ ಮಾಡಿ “ಹೌದು” ಆಯ್ಕೆಮಾಡಿ.' : 'Plans changed? Fill in the form again and choose “Yes”.'}</p>
+          <Coordinators list={options.coordinators} light className="mt-5 text-left" />
+          <Button className="mt-6" variant="secondary" onClick={() => { setDeclined(null); setV(initial); setStep(1); setTried(new Set()); setErrors({}); }}>{t('Back to the form')}</Button>
         </Card>
       </PublicLayout>
     );
@@ -355,17 +442,17 @@ export default function Register() {
   const live = validate(v);
   const has = (...keys) => Object.keys(live).some((k) => keys.includes(k.split('.')[0]));
   const steps = [
-    { n: 1, label: 'Your details', done: !has('employeeCode', 'fullName', 'phone', 'attending') },
+    { n: 1, label: 'Your details', done: !has('employeeCode', 'designation', 'fullName', 'phone', 'attending') },
     { n: 2, label: 'About you', done: yes && !has('foodPreference', 'photo') },
-    { n: 3, label: 'Transport & needs', done: yes && !has('transportRequired', 'route', 'landmark', 'notes') },
-    { n: 4, label: familyCount ? `Family · ${familyCount}` : 'Family', done: yes && !has('withFamily', 'family') },
+    { n: 3, label: 'Transport', done: yes && !has('transportRequired', 'route', 'landmark') },
+    { n: 4, label: 'Family', done: yes && !has('withFamily', 'family', 'consent') },
   ].map((st) => ({ ...st, off: st.n > 1 && !yes, skipped: st.n > 1 && v.attending === 'no' }));
   // A step can be opened from the list once every step before it is complete.
   const reachable = (n) => n === 1 || (yes && Object.keys(live).every((k) => stepOf(k) >= n));
   const stepErrors = Object.keys(errors).filter((k) => stepOf(k) === step).length;
 
-  const submitLabel = submitting ? 'Submitting…' : v.attending === 'no' ? 'Submit response' : (
-    <>Register{familyCount ? ` me + ${familyCount}` : ''} <ArrowRight className="size-4" /></>
+  const submitLabel = submitting ? t('Submitting…') : v.attending === 'no' ? bi('Submit response') : (
+    <>{bi('Register')} <ArrowRight className="size-4" /></>
   );
 
   return (
@@ -374,10 +461,10 @@ export default function Register() {
         {/* Left: event and progress */}
         <aside className="bg-[radial-gradient(120%_70%_at_0%_0%,#234f7a,#0b2340_55%,#081b34)] px-6 py-7 text-white sm:px-8 lg:py-10">
           <div className="lg:sticky lg:top-24">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-200/90">Honda · Foundation Day</p>
-            <p className="mt-2 font-serif text-2xl font-bold leading-tight text-amber-100">Namma <span className="text-red-400">Honda</span> Habba</p>
-            <h1 className="mt-6 text-xl font-bold leading-snug">Associate registration</h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-white/70">Takes about 2 minutes. You and each family member get a QR pass once approved.</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-200/90">{EVENT.date} · {EVENT.venue}</p>
+            <p className="mt-2 font-serif text-2xl font-bold leading-tight text-amber-100">Honda <span className="text-red-400">Foundation Day</span> 2026</p>
+            <h1 className="mt-6 text-xl font-bold leading-snug">{t('Associate registration')}</h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-white/70">{t('Takes about 2 minutes. You and each family member get a QR pass once approved.')}</p>
 
             <ol className="mt-8 hidden space-y-1 lg:block">
               {steps.map((st) => (
@@ -388,14 +475,15 @@ export default function Register() {
                       st.n === step ? 'bg-amber-300 text-ink-900' : st.done ? 'bg-success-500 text-white' : st.off ? 'text-white/30 ring-1 ring-white/15' : 'bg-white/10 text-white ring-1 ring-white/25')}>
                       {st.done && st.n !== step ? <CheckCircle2 className="size-4" /> : st.n}
                     </span>
-                    <span className={cx('flex-1 font-medium', st.off ? 'text-white/35' : 'text-white', st.skipped && 'line-through')}>{st.label}</span>
+                    <span className={cx('flex-1 font-medium', st.off ? 'text-white/35' : 'text-white', st.skipped && 'line-through')}>{t(st.label)}</span>
                   </button>
                 </li>
               ))}
             </ol>
 
-            <p className="mt-8 hidden text-sm text-white/70 lg:block">
-              Already registered? <Link to="/find-pass" className="font-semibold text-amber-200 hover:underline underline-offset-2">Find my pass</Link>
+            <Coordinators list={options.coordinators} className="mt-8" />
+            <p className="mt-6 hidden text-sm text-white/70 lg:block">
+              {t('Already registered?')} <Link to="/find-pass" className="font-semibold text-amber-200 hover:underline underline-offset-2">{t('Find my pass')}</Link>
             </p>
           </div>
         </aside>
@@ -412,24 +500,42 @@ export default function Register() {
               </div>
             )}
             <div key={step} className="min-h-[22rem]">
+            {step === 1 && (
+              <div className="mb-6 flex flex-col gap-3 rounded-xl bg-amber-50 p-3.5 ring-1 ring-amber-200 sm:flex-row sm:items-center">
+                <ScrollText className="hidden size-5 shrink-0 text-amber-700 sm:block" />
+                <p className="flex-1 text-sm text-ink-700">
+                  <strong>{lang === 'kn' ? 'ಕೊನೆಯ ದಿನಾಂಕ' : 'Last date'}:</strong> {DEADLINE[lang] || DEADLINE.en}.{' '}
+                  {lang === 'kn' ? 'ನೋಂದಣಿ ಮಾಡುವ ಮೊದಲು ಮಾರ್ಗಸೂಚಿಗಳನ್ನು ಓದಿ.' : 'Please read the nomination guidelines before you register.'}
+                </p>
+                <Button type="button" size="sm" variant="secondary" icon={ScrollText} onClick={openRules} className="shrink-0">
+                  {lang === 'kn' ? 'ಮಾರ್ಗಸೂಚಿಗಳು' : 'Read guidelines'}
+                </Button>
+              </div>
+            )}
+            {showRules && <GuidelinesDialog onClose={closeRules} />}
             {step === 1 && <Section n={1} total={yes ? 4 : 1} title="Your details">
               <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">
-                <TextField label="Employee code" icon={Hash} ref={ref('employeeCode')} value={v.employeeCode} autoCapitalize="characters" autoComplete="off" placeholder="e.g. HN12345" maxLength={20}
-                  onChange={(e) => set({ employeeCode: e.target.value.toUpperCase() })} error={errors.employeeCode} />
-                <TextField label="Associate name" icon={User} ref={ref('fullName')} value={v.fullName} autoComplete="name" autoCapitalize="words" placeholder="As per company records" maxLength={80}
+                <TextField label={bi('Employee ID')} icon={Hash} ref={ref('employeeCode')} value={v.employeeCode} inputMode="numeric" pattern="[0-9]*" autoComplete="off" spellCheck={false} placeholder="e.g. 12345" maxLength={15}
+                  onChange={(e) => set({ employeeCode: e.target.value.replace(/\D/g, ''), idTaken: false })} error={errors.employeeCode}
+                  hint={idCheck === 'checking' ? 'Checking…' : idCheck === 'ok' ? '✓ Employee ID available' : 'Numbers only, as on your ID card'} />
+                <Select label="Designation" value={v.designation} innerRef={ref('designation')} error={errors.designation}
+                  placeholder={options.designations ? 'Select designation' : 'Loading…'}
+                  options={(options.designations || []).map((d) => ({ id: d, label: d }))} onChange={(designation) => set({ designation })} />
+                <TextField label={bi('Associate name')} icon={User} ref={ref('fullName')} value={v.fullName} autoComplete="name" autoCapitalize="words" placeholder="As per company records" maxLength={80}
                   onChange={(e) => set({ fullName: e.target.value })} error={errors.fullName} />
-                <TextField label="WhatsApp mobile number" icon={Phone} ref={ref('phone')} value={v.phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210"
+                <TextField label={bi('WhatsApp mobile number')} icon={Phone} ref={ref('phone')} value={v.phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210"
                   hint="Your QR pass will be shared here." onChange={(e) => set({ phone: e.target.value })} error={errors.phone} />
                 <Choice label="Are you willing to attend Foundation Day?" name="attending" value={v.attending} options={YES_NO} innerRef={ref('attending')}
                   onChange={(x) => set({ attending: x })} error={errors.attending} />
               </div>
               {!v.attending && (
-                <p className="text-sm text-ink-500">Choose <strong className="text-ink-700">Yes</strong> to add your food preference, photo, transport and family. Choose <strong className="text-ink-700">No</strong> to just record your response.</p>
+                <p className="text-sm text-ink-500">{t('Choose Yes to add your food preference, photo, transport and family. Choose No to just record your response.')}</p>
               )}
+              {v.attending === 'no' && <Consent checked={v.consent} onChange={(consent) => set({ consent })} error={errors.consent1} innerRef={ref('consent1')} />}
               {v.attending === 'no' && (
                 <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm text-ink-600">
                   <HeartHandshake className="mt-0.5 size-5 shrink-0 text-brand-600" />
-                  <p><strong className="text-ink-900">Not attending this time?</strong> We'll record your response; no pass is created. If your plans change, fill in the form again and choose “Yes”.</p>
+                  <p><strong className="text-ink-900">{t('Not attending this time?')}</strong> {t('We\'ll record your response; no pass is created. If your plans change, fill in the form again and choose “Yes”.')}</p>
                 </div>
               )}
             </Section>}
@@ -445,7 +551,7 @@ export default function Register() {
                   </div>
                 </Section>}
 
-                {step === 3 && <Section n={3} total={4} title="Transport & needs">
+                {step === 3 && <Section n={3} total={4} title="Transport">
                   <div className="grid gap-x-5 gap-y-5 md:grid-cols-3 md:items-start">
                     <Choice label="Transport required?" name="transport" value={v.transportRequired} options={YES_NO} innerRef={ref('transportRequired')}
                       onChange={(x) => set({ transportRequired: x })} error={errors.transportRequired} />
@@ -454,22 +560,14 @@ export default function Register() {
                         <Select label="Route name" icon={Bus} value={v.route} innerRef={ref('route')} error={errors.route}
                           placeholder={routes === null ? 'Loading…' : 'Select route'} options={(routes || []).map((r) => ({ id: r, label: r }))}
                           onChange={(route) => set({ route })} />
-                        <TextField label="Nearby landmark" icon={MapPin} ref={ref('landmark')} value={v.landmark} maxLength={120} placeholder="For pickup"
+                        <TextField label={bi('Nearby landmark')} icon={MapPin} ref={ref('landmark')} value={v.landmark} maxLength={120} placeholder="For pickup"
                           onChange={(e) => set({ landmark: e.target.value })} error={errors.landmark} />
                       </>
                     )}
                   </div>
-                  <div>
-                      <label htmlFor="notes" className="mb-1.5 flex items-baseline justify-between text-sm font-semibold text-ink-800">
-                        Accessibility needs or food allergies <span className="text-xs font-normal text-ink-400">Optional</span>
-                      </label>
-                      <textarea id="notes" ref={ref('notes')} rows={2} maxLength={300} value={v.notes} onChange={(e) => set({ notes: e.target.value })}
-                        placeholder="e.g. wheelchair access, nut allergy"
-                        className="w-full resize-none rounded-xl bg-white p-3 text-base text-ink-900 placeholder:text-ink-400 ring-1 ring-slate-200 outline-none focus:ring-2 focus:ring-brand-500" />
-                  </div>
                 </Section>}
 
-                {step === 4 && <Section n={4} total={4} title="Family" subtitle={`Up to ${MAX_FAMILY} family members, each gets their own pass`}>
+                {step === 4 && <Section n={4} total={4} title="Family" subtitle="Spouse, Child-1, Child-2, Father & Mother (up to 5). No nomination needed for a child up to 2 years. Each gets their own pass.">
                   <div className="md:max-w-md">
                     <Choice label="Are you coming along with your family?" name="withFamily" value={v.withFamily} options={YES_NO} innerRef={ref('withFamily')}
                       onChange={(x) => set({ withFamily: x, family: x === 'yes' && !v.family.length ? [emptyMember()] : v.family })} error={errors.withFamily} />
@@ -485,7 +583,7 @@ export default function Register() {
                             <div className="mb-3 flex items-center gap-2">
                               <span className="grid size-6 place-items-center rounded-full bg-slate-100 text-xs font-bold text-ink-600">{i + 1}</span>
                               <p className="flex-1 font-semibold text-ink-900">
-                                {m.relation ? (childNo ? `Child ${childNo}` : RELATIONS.find((r) => r.id === m.relation).label) : 'Family member'}
+                                {m.relation ? (childNo ? `${t('Child')} ${childNo}` : t(RELATIONS.find((r) => r.id === m.relation).label)) : t('Family member')}
                                 {m.name.trim() && <span className="font-normal text-ink-500"> · {m.name.trim()}</span>}
                               </p>
                               <button type="button" onClick={() => set({ family: v.family.filter((_, j) => j !== i) })} aria-label={`Remove family member ${i + 1}`}
@@ -494,11 +592,11 @@ export default function Register() {
                             {/* Row 1: who they are. Row 2: food (+ gender for children) beside the photo. */}
                             <div className="grid gap-4 sm:grid-cols-3">
                               <Select label="Relationship" value={m.relation} placeholder="Select" innerRef={ref(`family.${i}.relation`)} error={err('relation')}
-                                options={RELATIONS.map((r) => ({ ...r, disabled: r.id !== 'child' && r.id !== m.relation && usedRelations.has(r.id) }))}
+                                options={RELATIONS.map((r) => ({ ...r, disabled: r.id === 'child' ? (m.relation !== 'child' && childCount >= 2) : (r.id !== m.relation && usedRelations.has(r.id)) }))}
                                 onChange={(relation) => setMember(i, { relation })} />
-                              <TextField label="Name" ref={ref(`family.${i}.name`)} value={m.name} autoCapitalize="words" maxLength={80} placeholder="Full name"
+                              <TextField label={bi('Name')} ref={ref(`family.${i}.name`)} value={m.name} autoCapitalize="words" maxLength={80} placeholder="Full name"
                                 onChange={(e) => setMember(i, { name: e.target.value })} error={err('name')} />
-                              <TextField label="Age" ref={ref(`family.${i}.age`)} value={m.age} type="number" inputMode="numeric" min={0} max={120} placeholder="Years"
+                              <TextField label={bi('Age')} ref={ref(`family.${i}.age`)} value={m.age} type="number" inputMode="numeric" min={0} max={120} placeholder="Years"
                                 onChange={(e) => setMember(i, { age: e.target.value.replace(/\D/g, '').slice(0, 3) })} error={err('age')} />
                             </div>
                             <div className="mt-4 grid gap-4 md:grid-cols-2 md:items-start">
@@ -519,10 +617,11 @@ export default function Register() {
                       {errors.family && <div ref={ref('family')}><FieldError>{errors.family}</FieldError></div>}
                       <Button type="button" variant="secondary" icon={Plus} className="w-full border-dashed" disabled={v.family.length >= MAX_FAMILY}
                         onClick={() => set({ family: [...v.family, emptyMember()] })}>
-                        {v.family.length >= MAX_FAMILY ? `Maximum ${MAX_FAMILY} family members` : `Add family member (${v.family.length}/${MAX_FAMILY})`}
+                        {v.family.length >= MAX_FAMILY ? t(`Maximum ${MAX_FAMILY} family members`) : t('Add family member')}
                       </Button>
                     </div>
                   )}
+                  <Consent checked={v.consent} onChange={(consent) => set({ consent })} error={errors.consent} innerRef={ref('consent')} />
                 </Section>}
               </>
             )}
@@ -533,15 +632,15 @@ export default function Register() {
             {/* Navigation row */}
             <div className="flex items-start gap-3 border-t border-slate-100 pt-6">
               {step > 1 ? (
-                <Button type="button" variant="secondary" size="lg" icon={ArrowLeft} onClick={() => goTo(step - 1)} disabled={submitting}>Back</Button>
+                <Button type="button" variant="secondary" size="lg" icon={ArrowLeft} onClick={() => goTo(step - 1)} disabled={submitting}>{bi('Back')}</Button>
               ) : (
-                <p className="hidden items-center gap-1.5 text-xs text-ink-500 sm:flex"><Lock className="size-3.5" /> Your details are only used for this event.</p>
+                <p className="hidden items-center gap-1.5 text-xs text-ink-500 sm:flex"><Lock className="size-3.5" /> {t('Your details are only used for this event.')}</p>
               )}
               <div className="ml-auto flex flex-col items-end gap-1">
                 <Button type="submit" size="lg" loading={submitting} className="min-w-40 sm:min-w-52">
-                  {isFinal ? submitLabel : <>Next <ArrowRight className="size-4" /></>}
+                  {isFinal ? submitLabel : <>{bi('Next')} <ArrowRight className="size-4" /></>}
                 </Button>
-                {stepErrors > 0 && <p className="text-[13px] text-danger-600">{stepErrors} field{stepErrors === 1 ? ' needs' : 's need'} attention</p>}
+                {stepErrors > 0 && <p className="text-[13px] text-danger-600">{lang === 'kn' ? `${stepErrors} ಕ್ಷೇತ್ರ(ಗಳನ್ನು) ಸರಿಪಡಿಸಿ` : `${stepErrors} field${stepErrors === 1 ? ' needs' : 's need'} attention`}</p>}
               </div>
             </div>
           </form>

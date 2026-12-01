@@ -7,6 +7,8 @@ import {
 import { Button, Card, Badge, Avatar, cx } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { familyLabel } from '../../lib/family.js';
+import { EVENT } from '../../lib/event.js';
+import { useLang } from '../../lib/i18n.jsx';
 import { passStore, eventStore } from '../../lib/passStore.js';
 import { PublicLayout, Alert } from './shared.jsx';
 import { renderTicketPng } from './ticketImage.js';
@@ -27,7 +29,7 @@ function useQrSize() {
 }
 
 function useEventName() {
-  const [name, setName] = useState(() => eventStore.get() || 'Namma Honda Habba');
+  const [name, setName] = useState(() => eventStore.get() || EVENT.name);
   useEffect(() => {
     const ctrl = new AbortController();
     api('/public-key', { signal: ctrl.signal })
@@ -92,6 +94,7 @@ export default function Pass() {
   useEffect(() => { setActiveId(id); }, [id]);
   const justRegistered = !!location.state?.justRegistered;
   const eventName = useEventName();
+  const { t } = useLang();
   const qrSize = useQrSize();
   const canvasWrapRef = useRef(null);
   const [toast, setToast] = useState('');
@@ -134,25 +137,27 @@ export default function Pass() {
   const checkedIn = !!user.checkedIn;
   const cancelled = user.status === 'cancelled';
   const fileName = `${(user.code || 'qr-pass').toLowerCase()}.png`;
+  const MAX_MB = 2; // downloads stay under this size
 
-  async function makePng() {
+  async function makePng(type = 'image/png') {
     const qrCanvas = canvasWrapRef.current?.querySelector('canvas');
-    return renderTicketPng({ qrCanvas, user, eventName });
+    return renderTicketPng({ qrCanvas, user, eventName, type });
   }
 
-  async function onDownload() {
-    setBusy('download');
+  async function onDownload(format = 'png') {
+    setBusy(format);
     try {
-      const blob = await makePng();
+      let blob = await makePng(format === 'jpg' ? 'image/jpeg' : 'image/png');
+      if (blob.size > MAX_MB * 1024 * 1024 && format === 'png') { blob = await makePng('image/jpeg'); format = 'jpg'; } // keep it small
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = fileName;
+      a.download = fileName.replace(/\.png$/, `.${format}`);
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      setToast('Pass image saved');
+      setToast(`Saved ${format.toUpperCase()} · ${(blob.size / 1024 / 1024).toFixed(2)} MB`);
     } catch {
       setToast('Could not create the image — take a screenshot instead');
     } finally {
@@ -196,7 +201,7 @@ export default function Pass() {
   return (
     <PublicLayout back="/">
       {justRegistered && (
-        <Alert tone="success" icon={PartyPopper} title="You're registered!" className="no-print mb-5">
+        <Alert tone="success" icon={PartyPopper} title={t("You're registered!")} className="no-print mb-5">
           {!pass.qrToken ? 'Your registration is waiting for approval. Keep this page open or come back later: your QR pass will appear here once it is approved.' : passes.length > 1 ? `${passes.length} QR passes are saved on this phone, one for each person. Show each QR at the entrance.` : 'Your pass is saved on this phone. Show the QR code at the entrance.'}
         </Alert>
       )}
@@ -227,20 +232,20 @@ export default function Pass() {
         <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-6 pt-5 pb-6 text-white">
           <div aria-hidden className="absolute -right-10 -top-12 size-40 rounded-full bg-white/10" />
           <div aria-hidden className="absolute -right-2 top-10 size-20 rounded-full bg-white/5" />
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-200">Entry pass</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-200">{t('Entry pass')}</p>
           <h1 className="relative mt-1 text-xl font-extrabold leading-tight tracking-tight">{eventName}</h1>
           <div className="relative mt-3">
             {cancelled ? (
-              <Badge tone="danger">Cancelled</Badge>
+              <Badge tone="danger">{t('Cancelled')}</Badge>
             ) : rejected ? (
-              <Badge tone="danger">Registration rejected</Badge>
+              <Badge tone="danger">{t('Registration rejected')}</Badge>
             ) : pendingApproval ? (
-              <Badge tone="warn">Awaiting approval</Badge>
+              <Badge tone="warn">{t('Awaiting approval')}</Badge>
             ) : checkedIn ? (
-              <Badge tone="success"><CheckCircle2 className="size-3.5" /> Checked in</Badge>
+              <Badge tone="success"><CheckCircle2 className="size-3.5" /> {t('Checked in')}</Badge>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white ring-1 ring-white/20">
-                <span className="size-1.5 rounded-full bg-success-500" /> Valid for entry
+                <span className="size-1.5 rounded-full bg-success-500" /> {t('Valid for entry')}
               </span>
             )}
           </div>
@@ -256,11 +261,11 @@ export default function Pass() {
           {!qrToken ? (
             <div role="status" className="mx-auto flex flex-col items-center justify-center gap-3 rounded-2xl bg-warn-50 p-6 text-center ring-1 ring-warn-500/20" style={{ minHeight: qrSize }}>
               <Hourglass className={cx('size-12 text-warn-600', pendingApproval && 'animate-pulse')} />
-              <p className="text-lg font-bold text-ink-900">{rejected ? 'Registration rejected' : 'Waiting for approval'}</p>
+              <p className="text-lg font-bold text-ink-900">{t(rejected ? 'Registration rejected' : 'Waiting for approval')}</p>
               <p className="max-w-xs text-sm text-ink-600">
                 {rejected
                   ? (user.status === 'cancelled' ? 'This pass is cancelled.' : 'This registration was not approved. Please contact the organisers.')
-                  : 'Your registration is being reviewed. Your QR pass will appear here automatically once it is approved.'}
+                  : t('Your registration is being reviewed. Your QR pass will appear here automatically once it is approved.')}
               </p>
             </div>
           ) : (
@@ -278,7 +283,7 @@ export default function Pass() {
           </div>
           )}
           <p className="mt-3 text-center font-mono text-xl font-bold tracking-[0.12em] text-ink-900 select-all">{user.code}</p>
-          <p className="text-center text-xs text-ink-500">{qrToken ? "Show this code if the QR can't be scanned" : 'Registration number'}</p>
+          <p className="text-center text-xs text-ink-500">{t(qrToken ? "Show this code if the QR can't be scanned" : 'Registration number')}</p>
         </div>
 
         <div className="mx-5 border-t-2 border-dashed border-slate-200" />
@@ -286,7 +291,7 @@ export default function Pass() {
         <div className="flex items-center gap-4 px-5 py-5">
           <Avatar src={user.photo} name={user.fullName} size="size-14" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-ink-400">Attendee</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-ink-400">{t('Attendee')}</p>
             <p className="truncate text-lg font-bold leading-tight text-ink-900">{user.fullName}</p>
             {user.organization && (
               <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-ink-600">
@@ -305,9 +310,10 @@ export default function Pass() {
       </article>
 
       {/* Actions */}
-      {qrToken && <div className="no-print mt-5 grid grid-cols-3 gap-2.5 animate-fade-up [animation-delay:80ms]">
+      {qrToken && <div className="no-print mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 animate-fade-up [animation-delay:80ms]">
         {[
-          { key: 'download', label: 'Save image', icon: Download, onClick: onDownload },
+          { key: 'jpg', label: 'Save JPG', icon: Download, onClick: () => onDownload('jpg') },
+          { key: 'png', label: 'Save PNG', icon: Download, onClick: () => onDownload('png') },
           { key: 'print', label: 'Print', icon: Printer, onClick: () => window.print() },
           { key: 'share', label: 'Share', icon: Share2, onClick: onShare },
         ].map((a) => (
@@ -319,25 +325,26 @@ export default function Pass() {
             className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-white text-sm font-semibold text-ink-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-brand-700 active:scale-[0.97] disabled:opacity-60"
           >
             <a.icon className={cx('size-5', busy === a.key && 'animate-pulse')} />
-            {a.label}
+            {t(a.label)}
           </button>
         ))}
       </div>}
+      {qrToken && <p className="no-print mt-2 text-center text-xs text-ink-500">{t('Download your QR pass as JPG or PNG')} · {t('under')} {MAX_MB} MB</p>}
 
       {/* Tips */}
       <section aria-label="Entry tips" className="no-print mt-6 space-y-3 animate-fade-up [animation-delay:140ms]">
         <div className="flex gap-3 rounded-2xl bg-warn-50 p-4 ring-1 ring-warn-500/20">
           <Sun className="mt-0.5 size-5 shrink-0 text-warn-600" />
           <div className="text-sm">
-            <p className="font-semibold text-ink-900">Increase screen brightness at entry</p>
-            <p className="mt-0.5 text-ink-600">A bright screen scans fastest — keep the QR flat and steady.</p>
+            <p className="font-semibold text-ink-900">{t('Increase screen brightness at entry')}</p>
+            <p className="mt-0.5 text-ink-600">{t('A bright screen scans fastest — keep the QR flat and steady.')}</p>
           </div>
         </div>
         <div className="flex gap-3 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-500/15">
           <WifiOff className="mt-0.5 size-5 shrink-0 text-brand-600" />
           <div className="text-sm">
-            <p className="font-semibold text-ink-900">Works without internet — save a screenshot</p>
-            <p className="mt-0.5 text-ink-600">This pass is stored on your phone. A screenshot or saved image works just as well.</p>
+            <p className="font-semibold text-ink-900">{t('Works without internet — save a screenshot')}</p>
+            <p className="mt-0.5 text-ink-600">{t('This pass is stored on your phone. A screenshot or saved image works just as well.')}</p>
           </div>
         </div>
       </section>

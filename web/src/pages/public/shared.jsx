@@ -3,6 +3,8 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { WifiOff, AlertCircle, LogIn, LayoutDashboard, Menu, X } from 'lucide-react';
 import { ProviderLogo } from '../../components/Branding.jsx';
+import { EVENT } from '../../lib/event.js';
+import { LangSwitch, useLang } from '../../lib/i18n.jsx';
 import { Logo, Input, cx } from '../../components/ui.jsx';
 
 export function useOnline() {
@@ -41,6 +43,7 @@ export function SiteHeader() {
   const navigate = useNavigate();
   const staff = useStaff();
   const passId = useSavedPassId();
+  const { t } = useLang();
 
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
 
@@ -70,8 +73,8 @@ export function SiteHeader() {
 
   return (
     <header className="no-print sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-md pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-        <Logo className="shrink-0" />
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 sm:gap-4 px-4 sm:px-6 lg:px-8">
+        <Logo className="min-w-0 shrink" />
 
         <nav aria-label="Main" className="hidden md:flex items-center gap-1 mx-auto">
           {links.map((l) => (
@@ -85,23 +88,24 @@ export function SiteHeader() {
                 isActive(l) ? 'text-brand-700 bg-brand-50' : 'text-ink-600 hover:text-ink-900 hover:bg-slate-100',
               )}
             >
-              {l.label}
+              {t(l.label)}
             </Link>
           ))}
         </nav>
 
         <div className="ml-auto md:ml-0 flex items-center gap-2">
+          <LangSwitch />
           <Link
             to={staffLink.to}
             className="hidden sm:inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-ink-700 ring-1 ring-slate-200 bg-white hover:bg-slate-50 transition"
           >
-            <staffLink.icon className="size-4" /> {staffLink.label}
+            <staffLink.icon className="size-4" /> {t(staffLink.label)}
           </Link>
           <Link
             to="/register"
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm shadow-brand-600/30 hover:bg-brand-700 transition active:scale-[0.98]"
+            className="hidden sm:inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm shadow-brand-600/30 hover:bg-brand-700 transition active:scale-[0.98]"
           >
-            Register
+            {t('Register')}
           </Link>
           <button
             type="button"
@@ -129,14 +133,14 @@ export function SiteHeader() {
                   isActive(l) ? 'text-brand-700 bg-brand-50' : 'text-ink-700 hover:bg-slate-100',
                 )}
               >
-                {l.label}
+                {t(l.label)}
               </Link>
             ))}
             <Link
               to={staffLink.to}
               className="mt-2 flex items-center justify-center gap-2 h-12 rounded-xl text-base font-semibold text-ink-800 ring-1 ring-slate-200 hover:bg-slate-50"
             >
-              <staffLink.icon className="size-4" /> {staff ? staffLink.label : 'Staff login'}
+              <staffLink.icon className="size-4" /> {staff ? t(staffLink.label) : 'Staff login'}
             </Link>
           </nav>
         </div>
@@ -146,14 +150,15 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const { t } = useLang();
   return (
     <footer className="no-print border-t border-slate-200 bg-white/60">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-sm text-ink-500 sm:flex-row sm:px-6 lg:px-8">
-        <p>© {new Date().getFullYear()} Namma Honda Habba · Client event</p>
+        <p>© {new Date().getFullYear()} {EVENT.name} · {EVENT.date} · {EVENT.venue}</p>
         <ProviderLogo />
         <nav aria-label="Footer" className="flex items-center gap-1">
-          <Link to="/register" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">Register</Link>
-          <Link to="/find-pass" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">Find my pass</Link>
+          <Link to="/register" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">{t('Register')}</Link>
+          <Link to="/find-pass" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">{t('Find my pass')}</Link>
           <Link to="/staff/login" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">Staff login</Link>
         </nav>
       </div>
@@ -186,25 +191,27 @@ export function PublicLayout({ children, back, right, wide = false, className })
 }
 
 export function PageTitle({ eyebrow, title, subtitle }) {
+  const { t } = useLang();
   return (
     <div className="mb-6 animate-fade-up">
-      {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{eyebrow}</p>}
-      <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900">{title}</h1>
-      {subtitle && <p className="mt-2 text-ink-600 leading-relaxed">{subtitle}</p>}
+      {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{t(eyebrow)}</p>}
+      <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink-900">{t(title)}</h1>
+      {subtitle && <p className="mt-2 text-ink-600 leading-relaxed">{t(subtitle)}</p>}
     </div>
   );
 }
 
 /** Accessible text field with inline error (announced via aria-live). */
-export function TextField({ label, optional, hint, error, icon, id: idProp, className, ...inputProps }) {
+export function TextField({ label, optional, hint, error, icon, id: idProp, className, placeholder, ...inputProps }) {
   const autoId = useId();
+  const { t } = useLang();
   const id = idProp || autoId;
   const msgId = `${id}-msg`;
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 flex items-baseline justify-between text-sm font-medium text-ink-700">
-        <span>{label}</span>
-        {optional && <span className="text-xs font-normal text-ink-400">Optional</span>}
+        <span>{t(label)}</span>
+        {optional && <span className="text-xs font-normal text-ink-400">{t('Optional')}</span>}
       </label>
       <Input
         id={id}
@@ -213,16 +220,17 @@ export function TextField({ label, optional, hint, error, icon, id: idProp, clas
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? msgId : undefined}
         className="h-12! text-base"
+        placeholder={t(placeholder)}
         {...inputProps}
       />
       <div id={msgId} aria-live="polite" className="min-h-0">
         {error ? (
           <p className="mt-1.5 flex items-start gap-1.5 text-[13px] text-danger-600 animate-fade-up">
             <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-            <span>{error}</span>
+            <span>{t(error)}</span>
           </p>
         ) : hint ? (
-          <p className="mt-1.5 text-[13px] text-ink-500">{hint}</p>
+          <p className="mt-1.5 text-[13px] text-ink-500">{t(hint)}</p>
         ) : null}
       </div>
     </div>
@@ -237,11 +245,12 @@ const alertTones = {
 };
 
 export function Alert({ tone = 'danger', icon: Icon = AlertCircle, title, children, className }) {
+  const { t } = useLang();
   return (
     <div role={tone === 'danger' ? 'alert' : 'status'} className={cx('flex gap-3 rounded-2xl p-4 ring-1 animate-fade-up', alertTones[tone], className)}>
       <Icon className="mt-0.5 size-5 shrink-0" />
       <div className="text-sm leading-relaxed">
-        {title && <p className="font-semibold">{title}</p>}
+        {title && <p className="font-semibold">{t(title)}</p>}
         {children && <div className={title ? 'mt-0.5 opacity-90' : ''}>{children}</div>}
       </div>
     </div>

@@ -74,15 +74,21 @@ export const MAX_FAMILY = 5;
  * Associate (employee) registration form.
  * Returns { attending: false, employeeCode, fullName, phone } or the full attending registration.
  */
-export function validateEmployeeRegistration(body = {}, { routes = [] } = {}) {
+export const EMPLOYEE_CODE_RE = /^\d{3,15}$/; // numbers only
+
+export function validateEmployeeRegistration(body = {}, { routes = [], designations = [] } = {}) {
   const employeeCode = text(body.employeeCode).toUpperCase();
-  if (!/^[A-Z0-9][A-Z0-9/_-]{1,19}$/.test(employeeCode)) throw new HttpError(400, 'Enter your employee code (2–20 letters or numbers)', 'employeeCode');
+  if (!EMPLOYEE_CODE_RE.test(employeeCode)) throw new HttpError(400, 'Employee ID must be numbers only (3–15 digits)', 'employeeCode');
+  const designation = text(body.designation);
+  if (!designation || (designations.length && !designations.includes(designation))) throw new HttpError(400, 'Select your designation', 'designation');
   const fullName = text(body.fullName);
   if (fullName.length < 2 || fullName.length > 80) throw new HttpError(400, 'Name must be 2–80 characters', 'fullName');
   const phone = normalizePhone(body.phone);
   if (phone.length < 10 || phone.length > 15) throw new HttpError(400, 'Enter a valid WhatsApp number (10–15 digits)', 'phone');
   const attending = yesNo(body.attending, 'attending', 'Are you willing to attend?');
-  if (!attending) return { attending, employeeCode, fullName, phone };
+  if (body.consent !== true) throw new HttpError(400, 'Please accept the declaration and consent', 'consent');
+  const consentAt = new Date();
+  if (!attending) return { attending, employeeCode, designation, fullName, phone, consentAt };
 
   const foodPreference = food(body.foodPreference, 'foodPreference');
   const photo = photoOf(body.photo, 'photo', true, 'yourself');
@@ -99,6 +105,7 @@ export function validateEmployeeRegistration(body = {}, { routes = [] } = {}) {
       const relation = m?.relation;
       if (!FAMILY_RELATIONS.includes(relation)) throw new HttpError(400, `Select the relationship of ${label}`, 'family');
       if (relation !== 'child' && members.filter((x) => x?.relation === relation).length > 1) throw new HttpError(400, `Only one ${relation} can be added`, 'family');
+      if (relation === 'child' && members.filter((x) => x?.relation === 'child').length > 2) throw new HttpError(400, 'Only 2 children (Child-1 and Child-2) can be added', 'family');
       const name = text(m.name);
       if (name.length < 2 || name.length > 80) throw new HttpError(400, `Enter a name for ${label}`, 'family');
       const age = Number(m.age);
@@ -125,7 +132,7 @@ export function validateEmployeeRegistration(body = {}, { routes = [] } = {}) {
   const notes = text(body.notes);
   if (notes.length > 300) throw new HttpError(400, 'Keep this under 300 characters', 'notes');
 
-  return { attending, employeeCode, fullName, phone, foodPreference, photo, adults, kids, transport, ...(notes ? { notes } : {}) };
+  return { attending, employeeCode, designation, consentAt, fullName, phone, foodPreference, photo, adults, kids, transport, ...(notes ? { notes } : {}) };
 }
 
 export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

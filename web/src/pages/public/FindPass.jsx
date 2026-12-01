@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { User, Phone, Search, SearchX, ShieldCheck } from 'lucide-react';
 import { Button, Card } from '../../components/ui.jsx';
 import { api, ApiError } from '../../lib/api.js';
+import { useLang } from '../../lib/i18n.jsx';
 import { passStore } from '../../lib/passStore.js';
 import { PublicLayout, PageTitle, TextField, Alert, OfflineBanner, useOnline, validators } from './shared.jsx';
 
 const FIELDS = ['fullName', 'phone'];
 
 export default function FindPass() {
+  const { t, lang } = useLang();
   const navigate = useNavigate();
   const online = useOnline();
   const [values, setValues] = useState({ fullName: '', phone: '' });
@@ -100,25 +102,25 @@ export default function FindPass() {
 
           {result === 'notfound' && (
             <Alert tone="warn" icon={SearchX} title="No registration matches those details">
-              Check for typos — the full name and mobile number must both match what you registered with. New here?{' '}
-              <Link to="/register" className="font-semibold underline underline-offset-2">Register now</Link>.
+              {lang === 'kn' ? 'ಪೂರ್ಣ ಹೆಸರು ಮತ್ತು ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನೋಂದಣಿಯಂತೆಯೇ ಇರಬೇಕು.' : 'Check for typos — the full name and mobile number must both match what you registered with. New here?'}{' '}
+              <Link to="/register" className="font-semibold underline underline-offset-2">{t('Register now')}</Link>.
             </Alert>
           )}
           {result?.error && <Alert title="Couldn't look up your pass">{result.error}</Alert>}
 
           <Button type="submit" size="lg" icon={Search} loading={loading} className="w-full">
-            {loading ? 'Searching…' : 'Find my pass'}
+            {t(loading ? 'Searching…' : 'Find my pass')}
           </Button>
 
           <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-500">
-            <ShieldCheck className="size-3.5" /> Your pass will be saved on this device for offline use.
+            <ShieldCheck className="size-3.5" /> {t('Your pass will be saved on this device for offline use.')}
           </p>
         </form>
       </Card>
 
       <p className="mt-6 text-center text-sm text-ink-600">
-        Not registered yet?{' '}
-        <Link to="/register" className="font-semibold text-brand-700 hover:underline underline-offset-2">Register now</Link>
+        {t('Not registered yet?')}{' '}
+        <Link to="/register" className="font-semibold text-brand-700 hover:underline underline-offset-2">{t('Register now')}</Link>
       </p>
     </PublicLayout>
   );

@@ -7,6 +7,7 @@ import { toPublicUser } from '../lib/serialize.js';
 import { ensureFamily, familyPasses, issuePass } from '../lib/family.js';
 import { firstCheckinFor } from '../lib/checkins.js';
 import { verifyPass, getKid, getPublicJwk } from '../keys.js';
+import { EMPLOYEE_CODE_RE } from '../lib/validate.js';
 import { registerLimiter, lookupLimiter, statusLimiter } from '../middleware/rateLimit.js';
 import { config } from '../config.js';
 
@@ -20,7 +21,7 @@ const DUP_MESSAGES = {
 
 // Options for the registration form's dropdowns.
 router.get('/form-options', (_req, res) => {
-  res.json({ routes: config.transportRoutes, maxFamily: 5 });
+  res.json({ routes: config.transportRoutes, designations: config.designations, coordinators: config.coordinators, maxFamily: 5 });
 });
 
 router.get('/health', (_req, res) => {
@@ -34,7 +35,7 @@ router.get('/public-key', (_req, res) => {
 router.post('/register', registerLimiter, async (req, res) => {
   // The associate form sends an employee code; the older/simple form (and the mobile app) does not.
   const employeeForm = req.body?.employeeCode != null;
-  const parsed = employeeForm ? validateEmployeeRegistration(req.body, { routes: config.transportRoutes }) : validateRegistration(req.body);
+  const parsed = employeeForm ? validateEmployeeRegistration(req.body, { routes: config.transportRoutes, designations: config.designations }) : validateRegistration(req.body);
   const { attending, ...data } = parsed;
 
   if (employeeForm && !attending) {
@@ -82,6 +83,13 @@ router.post('/pass/lookup', lookupLimiter, async (req, res) => {
   if (!user) throw new HttpError(404, 'No pass found for those details');
   const [first, qrToken] = await Promise.all([firstCheckinFor(user._id), issuePass(user)]);
   res.json({ user: toPublicUser(user, first), qrToken, members: await familyPasses(user._id) });
+});
+
+// Live check on the form: is this employee ID already registered? (Only says yes/no.)
+router.get('/employee-code/:code', statusLimiter, async (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  if (!EMPLOYEE_CODE_RE.test(code)) return res.json({ valid: false, available: false });
+  res.json({ valid: true, available: !(await User.exists({ employeeCode: code })) });
 });
 
 // The saved pass page polls this until the registration is approved, then gets its QR passes.

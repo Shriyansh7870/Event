@@ -6,6 +6,8 @@ const notAttendingSchema = new mongoose.Schema(
     employeeCode: { type: String, required: true, unique: true },
     fullName: { type: String, required: true, trim: true },
     phone: { type: String, required: true },
+    designation: String,
+    consentAt: Date,
   },
   { timestamps: true, autoIndex: false }
 );

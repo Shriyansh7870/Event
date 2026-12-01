@@ -40,7 +40,7 @@ const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
  * @param {{ qrCanvas: HTMLCanvasElement, user: object, eventName: string }} opts
  * @returns {Promise<Blob>}
  */
-export async function renderTicketPng({ qrCanvas, user, eventName }) {
+export async function renderTicketPng({ qrCanvas, user, eventName, type = 'image/png' }) {
   if (!qrCanvas) throw new Error('QR not ready');
   if (document.fonts?.ready) await document.fonts.ready.catch(() => {});
 
@@ -86,7 +86,7 @@ export async function renderTicketPng({ qrCanvas, user, eventName }) {
   ctx.fillText('ENTRY PASS', tx + 56, ty + 82);
   ctx.fillStyle = '#ffffff';
   ctx.font = font(800, 52);
-  ctx.fillText(fitText(ctx, eventName || 'Namma Honda Habba', tw - 112), tx + 56, ty + 152);
+  ctx.fillText(fitText(ctx, eventName || 'Honda Foundation Day 2026', tw - 112), tx + 56, ty + 152);
 
   // Perforation notches
   ctx.fillStyle = C.bg;
@@ -167,12 +167,11 @@ export async function renderTicketPng({ qrCanvas, user, eventName }) {
 
   ctx.fillStyle = C.ink500;
   ctx.font = font(600, 22);
-  const guests = (user.adults?.length || 0) + (user.kids?.length || 0);
-  const familyText = familyLabel(user) || (guests ? `Main registrant · ${guests} linked guest pass${guests === 1 ? '' : 'es'}` : '');
+  const familyText = familyLabel(user) || (user.employeeCode ? `Employee ID ${user.employeeCode}` : '');
   ctx.fillText(fitText(ctx, familyText, tw - 112), tx + 56, ty + th - 85);
   ctx.font = font(500, 20);
   ctx.fillText('Service provider: TechfluenceX', tx + 56, ty + th - 45);
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Export failed'))), 'image/png');
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Export failed'))), type, 0.9);
   });
 }

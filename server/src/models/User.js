@@ -19,6 +19,8 @@ const userSchema = new mongoose.Schema(
     kids: { type: [{ _id: false, name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 }, ...MEMBER_EXTRA }], default: [], validate: [(v) => v.length <= 5, 'Maximum 5 kids'] },
     // Associate registration form (self-registrations from the employee form; older/bulk records may not have these).
     employeeCode: { type: String, unique: true, sparse: true, trim: true, uppercase: true },
+    designation: { type: String, trim: true },
+    consentAt: Date, // declaration & consent accepted
     foodPreference: { type: String, enum: ['veg', 'nonveg'] },
     gender: { type: String, enum: ['male', 'female', 'other'] }, // guests: from the family member's entry
     age: Number, // guests

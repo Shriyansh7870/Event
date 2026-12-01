@@ -4,7 +4,7 @@ import { loadJsPdf, loadJsZip, loadQrcode, loadXlsx } from './libs.js';
 import { familyLabel } from '../../../lib/family.js';
 import { safeName } from './parse.js';
 
-export const BRAND = 'Namma Honda Habba';
+export const BRAND = 'Honda Foundation Day 2026';
 const YIELD_EVERY = 25;
 const tick = () => new Promise((r) => setTimeout(r));
 const abortError = () => new DOMException('Cancelled', 'AbortError');

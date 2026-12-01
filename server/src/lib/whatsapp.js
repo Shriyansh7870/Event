@@ -68,3 +68,29 @@ export async function sendPassTemplate(user, phone, png) {
   });
   return data.messages?.[0]?.id || '';
 }
+
+/** Cancellation notice: sent through the API when a cancel template is configured; otherwise a ready-to-send text. */
+export function cancelNoticeText(user, reason) {
+  return `Hello ${user.fullName},\n\nYour registration for ${config.eventName} (pass ${user.code}) has been cancelled.\nReason: ${reason}\n\nFor help, please contact the event coordinator.`;
+}
+
+export async function sendCancelNotice(user, phone, reason) {
+  const text = (v) => ({ type: 'text', text: String(v || '-').replace(/\s+/g, ' ') });
+  const data = await graph('messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: toWhatsappNumber(phone),
+      type: 'template',
+      template: {
+        name: wa.cancelTemplate,
+        language: { code: wa.templateLang },
+        // Order must match the approved template: name, event, pass code, reason.
+        components: [{ type: 'body', parameters: [user.fullName, config.eventName, user.code, reason].map(text) }],
+      },
+    }),
+  });
+  return data.messages?.[0]?.id || '';
+}
+export const cancelApiReady = () => !!(wa.token && wa.phoneNumberId && wa.cancelTemplate);

@@ -10,6 +10,7 @@ import { requireStaff, requireRole } from '../middleware/auth.js';
 import { toStaff } from './staff.js';
 import bulkRoutes from './bulk.js';
 import whatsappRoutes from './whatsapp.js';
+import { cancelApiReady, cancelNoticeText, sendCancelNotice, toWhatsappNumber } from '../lib/whatsapp.js';
 
 const router = Router();
 router.use(requireStaff, requireRole('admin'));
@@ -155,7 +156,24 @@ router.patch('/users/:id', async (req, res) => {
     if (cancellation) await User.updateMany({ primaryId: user._id, status: 'active' }, { $set: { status, cancellation: { ...cancellation, viaPrimary: true } } });
     else await User.updateMany({ primaryId: user._id, 'cancellation.viaPrimary': true }, { $set: { status, cancellation: null } });
   }
-  res.json({ user: toAdminUser(user, await firstCheckinFor(user._id)) });
+  // Tell the registrant on WhatsApp, with the reason. Guests have no number: the main registrant is told.
+  let notify = null;
+  if (cancellation) {
+    const phone = user.phone || (await User.findById(user.primaryId, { phone: 1 }).lean())?.phone;
+    if (phone) {
+      const text = cancelNoticeText(user, cancellation.reason);
+      notify = { mode: 'manual', to: toWhatsappNumber(phone), text };
+      if (cancelApiReady()) {
+        try {
+          await sendCancelNotice(user, phone, cancellation.reason);
+          notify = { mode: 'api', sent: true, to: notify.to };
+        } catch (err) {
+          notify = { ...notify, error: err.message || 'WhatsApp send failed' }; // staff can still send it by hand
+        }
+      }
+    }
+  }
+  res.json({ user: toAdminUser(user, await firstCheckinFor(user._id)), notify });
 });
 
 // Full record for the "View" dialog: everything from the registration form, plus check-in and family.
@@ -206,14 +224,14 @@ router.get('/not-attending', async (req, res) => {
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
     const digits = normalizePhone(search);
-    filter.$or = [{ fullName: rx }, { employeeCode: rx }, ...(digits.length >= 3 ? [{ phone: new RegExp(digits) }] : [])];
+    filter.$or = [{ fullName: rx }, { employeeCode: rx }, { designation: rx }, ...(digits.length >= 3 ? [{ phone: new RegExp(digits) }] : [])];
   }
   const [total, rows] = await Promise.all([
     NotAttending.countDocuments(filter),
     NotAttending.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
   ]);
   res.json({
-    items: rows.map((r) => ({ id: String(r._id), employeeCode: r.employeeCode, fullName: r.fullName, phone: r.phone, createdAt: r.createdAt?.toISOString(), updatedAt: r.updatedAt?.toISOString() })),
+    items: rows.map((r) => ({ id: String(r._id), employeeCode: r.employeeCode, designation: r.designation || null, fullName: r.fullName, phone: r.phone, createdAt: r.createdAt?.toISOString(), updatedAt: r.updatedAt?.toISOString() })),
     total, page, pages: Math.max(1, Math.ceil(total / limit)),
   });
 });
@@ -248,13 +266,13 @@ router.get('/export.csv', async (_req, res) => {
     User.find({}, { photo: 0, 'adults.photo': 0, 'kids.photo': 0 }).sort({ createdAt: 1 }).lean(),
     firstCheckinMap(),
   ]);
-  const header = ['code', 'employeeCode', 'fullName', 'relation', 'mainRegistrant', 'gender', 'age', 'foodPreference', 'email', 'phone', 'organization', 'transport', 'route', 'landmark', 'notes', 'status', 'approval', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy'];
+  const header = ['code', 'employeeCode', 'designation', 'fullName', 'relation', 'mainRegistrant', 'gender', 'age', 'foodPreference', 'email', 'phone', 'organization', 'transport', 'route', 'landmark', 'notes', 'status', 'approval', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy'];
   const lines = [header.join(',')];
   for (const u of users) {
     const f = firsts.get(String(u._id));
     lines.push(
       [
-        u.code, u.employeeCode, u.fullName, u.relation, u.primaryName, u.gender, u.age, u.foodPreference, u.email, u.phone, u.organization, u.transport ? (u.transport.required ? 'yes' : 'no') : '', u.transport?.route, u.transport?.landmark, u.notes, u.status, u.approval?.status ?? 'approved',
+        u.code, u.employeeCode, u.designation, u.fullName, u.relation, u.primaryName, u.gender, u.age, u.foodPreference, u.email, u.phone, u.organization, u.transport ? (u.transport.required ? 'yes' : 'no') : '', u.transport?.route, u.transport?.landmark, u.notes, u.status, u.approval?.status ?? 'approved',
         u.createdAt?.toISOString(),
         f ? 'yes' : 'no',
         f ? f.scannedAt.toISOString() : '',

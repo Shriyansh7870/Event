@@ -13,17 +13,22 @@ export const config = {
   jwtSecret: (process.env.JWT_SECRET || '').trim(),
   adminUsername: (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
-  eventName: process.env.EVENT_NAME || 'Namma Honda Habba',
+  eventName: process.env.EVENT_NAME || 'Honda Foundation Day 2026',
   corsOrigin: (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean),
   trustProxy: (process.env.TRUST_PROXY || '').trim(),
   seedDemo: int(process.env.SEED_DEMO, 0),
   // Transport routes for the registration form's dropdown (comma-separated).
-  transportRoutes: (process.env.TRANSPORT_ROUTES || 'Route 1,Route 2,Route 3,Route 4,Route 5').split(',').map((s) => s.trim()).filter(Boolean),
+  transportRoutes: (process.env.TRANSPORT_ROUTES || 'Majestic (Bangalore),Route 1,Route 2,Route 3,Route 4,Route 5').split(',').map((s) => s.trim()).filter(Boolean),
+  // Registration form: designation dropdown (comma-separated) and support contacts ("Name|phone" pairs, comma-separated).
+  designations: (process.env.DESIGNATIONS || 'Associate,Technician,Senior Technician,Supervisor,Engineer,Senior Engineer,Executive,Senior Executive,Assistant Manager,Manager,Senior Manager,Other').split(',').map((s) => s.trim()).filter(Boolean),
+  coordinators: (process.env.COORDINATORS || 'Pooja H K|9980054993,Monisha San|9217087457,Sourav|8958613327').split(',').map((s) => s.split('|').map((x) => x.trim())).filter(([n, p]) => n && p).map(([name, phone]) => ({ name, phone })),
   publicAppUrl: (process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, ''),
   whatsapp: {
     token: (process.env.WHATSAPP_TOKEN || '').trim(),
     phoneNumberId: (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim(),
     template: (process.env.WHATSAPP_TEMPLATE || '').trim(),
+    // Optional template for cancellation notices. Body params: name, event, pass code, reason.
+    cancelTemplate: (process.env.WHATSAPP_CANCEL_TEMPLATE || '').trim(),
     templateLang: (process.env.WHATSAPP_TEMPLATE_LANG || 'en').trim(),
     apiVersion: (process.env.WHATSAPP_API_VERSION || 'v23.0').trim(),
     countryCode: (process.env.WHATSAPP_COUNTRY_CODE || '91').replace(/\D/g, ''),

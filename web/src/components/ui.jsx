@@ -2,6 +2,8 @@
 import { Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { EVENT } from '../lib/event.js';
+
 export function cx(...c) {
   return c.filter(Boolean).join(' ');
 }
@@ -96,7 +98,7 @@ export function Spinner({ className }) {
 export function Logo({ className }) {
   return (
     <Link to="/" className={cx('inline-flex items-center gap-2 font-extrabold tracking-tight text-ink-900', className)}>
-      <span className="flex flex-col leading-tight"><span className="text-[10px] uppercase tracking-[.2em] text-brand-600">Honda · Client event</span><span className="font-serif text-lg">Namma Honda Habba</span></span>
+      <span className="flex min-w-0 flex-col leading-tight"><span className="text-[10px] uppercase tracking-[.2em] text-brand-600">{EVENT.date} · {EVENT.venue}</span><span className="font-serif text-[15px] sm:text-lg"><span className="max-[400px]:hidden">{EVENT.name}</span><span className="min-[401px]:hidden">Foundation Day 2026</span></span></span>
     </Link>
   );
 }

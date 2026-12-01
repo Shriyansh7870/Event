@@ -32,6 +32,7 @@ export async function compressImage(file, { maxSize = 256, quality = 0.8 } = {})
   const w = src.width;
   const h = src.height;
   if (!w || !h) throw new Error('Could not read that image.');
+  if (Math.min(w, h) < 100) throw new Error('That photo is too small. Please choose a clear photo of the face.');
 
   // Center-crop to a square — best for identity photos shown as avatars.
   const side = Math.min(w, h);

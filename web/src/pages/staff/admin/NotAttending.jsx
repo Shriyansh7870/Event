@@ -54,7 +54,8 @@ export default function NotAttending({ call }) {
               <thead>
                 <tr>
                   <th className={TH}>Associate</th>
-                  <th className={TH}>Employee code</th>
+                  <th className={TH}>Employee ID</th>
+                  <th className={TH}>Designation</th>
                   <th className={TH}>WhatsApp number</th>
                   <th className={TH}>Responded</th>
                 </tr>
@@ -69,6 +70,7 @@ export default function NotAttending({ call }) {
                       </div>
                     </td>
                     <td className={cx(TD, 'font-mono text-xs font-medium text-ink-700')}>{r.employeeCode}</td>
+                    <td className={cx(TD, 'text-ink-700')}>{r.designation || '—'}</td>
                     <td className={cx(TD, 'tabular-nums text-ink-700')}>{r.phone}</td>
                     <td className={cx(TD, 'text-ink-600 tabular-nums')} title={formatTime(r.updatedAt)}>{formatDate(r.updatedAt)}</td>
                   </tr>

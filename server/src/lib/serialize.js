@@ -31,6 +31,8 @@ export function toPublicUser(u, first = null) {
     adults: (u.adults || []).map(({ photo, ...m }) => ({ ...m, hasPhoto: !!photo })),
     kids: (u.kids || []).map(({ photo, ...m }) => ({ ...m, hasPhoto: !!photo })),
     employeeCode: u.employeeCode || null,
+    designation: u.designation || null,
+    consentAt: iso(u.consentAt),
     foodPreference: u.foodPreference || null,
     gender: u.gender || null,
     age: u.age ?? null,
