@@ -52,6 +52,22 @@ test('bulk pass download can be limited to approved, active passes', async () =>
 
     const all = await post('/admin/passes', { all: true });
     assert.equal(all.body.items.length, 5);
+
+    // Pass images match the single download: family members carry the associate's Employee ID,
+    // and photos are fetched separately in small chunks.
+    const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await User.updateOne({ _id: approved.body.user.id }, { $set: { employeeCode: 'E123', photo } });
+    const again = (await post('/admin/passes', { approved: true })).body.items;
+    const byName = Object.fromEntries(again.map((i) => [i.user.fullName, i.user]));
+    assert.equal(byName['Approved Family'].hasPhoto, true);
+    assert.equal(byName['Approved Family'].photo, null);
+    assert.equal(byName['Kid A'].employeeCode, 'E123');
+    assert.equal(byName['Pending Person'].hasPhoto, false);
+    const photos = await post('/admin/passes/photos', { ids: [byName['Approved Family'].id, byName['Kid A'].id] });
+    assert.equal(photos.status, 200);
+    assert.deepEqual(photos.body.photos, { [byName['Approved Family'].id]: photo });
+    assert.equal((await post('/admin/passes/photos', { ids: Array(16).fill(byName['Kid A'].id) })).status, 400);
+    assert.equal((await post('/admin/passes', { ids: [byName['Kid A'].id] })).body.items.length, 1);
   } finally {
     server?.close();
     await disconnectDB();

@@ -8,13 +8,13 @@ import { Alert, MetaRow, ProgressBar, Segmented, errorMessage, fmt, plural, useB
 import { formatTime } from '../shared.jsx';
 
 const FORMATS = [
-  { id: 'zip', icon: FileArchive, title: 'ZIP of PNG passes', text: 'One ticket image per attendee, ready to email or share on WhatsApp.' },
-  { id: 'pdf', icon: FileText, title: 'Printable PDF', text: 'A4 sheets for printing: 8 badges to cut out, or one pass per page.' },
+  { id: 'zip', icon: FileArchive, title: 'ZIP of PNG passes', text: 'The same pass image as a single download, one per attendee, ready to share on WhatsApp.' },
+  { id: 'pdf', icon: FileText, title: 'Printable PDF', text: 'The same pass on A4: 6 per page to cut out, or one full-size pass per page.' },
   { id: 'xlsx', icon: FileSpreadsheet, title: 'Excel list', text: 'Codes, contacts and pass links to filter, share or mail-merge.' },
 ];
 const SHORT = { zip: 'ZIP', pdf: 'PDF', xlsx: 'Excel' };
 const LAYOUTS = [
-  { id: 'grid', label: '8 per page' },
+  { id: 'grid', label: '6 per page' },
   { id: 'single', label: '1 per page' },
 ];
 
@@ -72,6 +72,9 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
     return () => { alive = false; };
   }, [estKey, estimate.key, items, eventName]);
 
+  // Photos come in small chunks while passes render (keeps every response small).
+  const fetchPhotos = (ids) => call('/admin/passes/photos', { method: 'POST', body: { ids }, signal: ctrlRef.current?.signal }).then((r) => r.photos);
+
   async function generate(format) {
     if (!items?.length) return;
     const ctrl = new AbortController();
@@ -86,10 +89,10 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
       const g = await import('./generators.js');
       let blob; let name;
       if (format === 'zip') {
-        blob = await g.generateZip(items, { eventName, signal: ctrl.signal, onProgress });
+        blob = await g.generateZip(items, { eventName, fetchPhotos, signal: ctrl.signal, onProgress });
         name = `TeckFluenceX-passes-${tag}-${today()}.zip`;
       } else if (format === 'pdf') {
-        blob = await g.generatePdf(items, { layout, eventName, signal: ctrl.signal, onProgress });
+        blob = await g.generatePdf(items, { layout, eventName, fetchPhotos, signal: ctrl.signal, onProgress });
         name = `TeckFluenceX-passes-${tag}-${layout === 'grid' ? 'badges' : 'pages'}-${today()}.pdf`;
       } else {
         blob = await g.generateXlsx(items, { includeToken, signal: ctrl.signal, onProgress });
@@ -107,7 +110,7 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
   }
 
   const selectedBatch = batches?.find((b) => b.batchId === batchId);
-  const pdfPages = layout === 'single' ? count : Math.ceil(count / 8);
+  const pdfPages = layout === 'single' ? count : Math.ceil(count / 6);
   const zipSize = estimate.key === estKey ? estimate.bytes : undefined;
 
   const metaFor = (id) => {
@@ -120,7 +123,7 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
     if (id === 'pdf') {
       return [
         ['Pages', count ? `${fmt(pdfPages)} A4` : '—'],
-        ['Per page', layout === 'grid' ? '8 badges' : '1 pass'],
+        ['Per page', layout === 'grid' ? '6 passes' : '1 pass'],
       ];
     }
     return [
@@ -238,8 +241,8 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
 function LayoutPreview({ kind }) {
   return (
     <span className="w-8 h-11 shrink-0 rounded-md ring-1 ring-slate-300 bg-white p-1 grid gap-0.5" aria-hidden
-      style={{ gridTemplateColumns: kind === 'grid' ? '1fr 1fr' : '1fr', gridTemplateRows: kind === 'grid' ? 'repeat(4,1fr)' : '1fr' }}>
-      {Array.from({ length: kind === 'grid' ? 8 : 1 }, (_, i) => <span key={i} className="rounded-[2px] bg-brand-200" />)}
+      style={{ gridTemplateColumns: kind === 'grid' ? 'repeat(3,1fr)' : '1fr', gridTemplateRows: kind === 'grid' ? 'repeat(2,1fr)' : '1fr' }}>
+      {Array.from({ length: kind === 'grid' ? 6 : 1 }, (_, i) => <span key={i} className="rounded-[2px] bg-brand-200" />)}
     </span>
   );
 }

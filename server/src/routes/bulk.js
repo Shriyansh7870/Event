@@ -159,18 +159,44 @@ router.post('/passes', async (req, res) => {
   else if (Array.isArray(ids) && ids.length) {
     const valid = ids.filter((id) => mongoose.isValidObjectId(id));
     if (!valid.length) throw new HttpError(400, 'No valid ids', 'ids');
-    filter = { _id: { $in: valid } };
+    filter = { _id: { $in: valid.map((id) => new mongoose.Types.ObjectId(id)) } };
   } else if (all === true) filter = {};
   else throw new HttpError(400, 'Provide batchId, ids or all: true');
 
+  // Photos are left out to keep the list small (fetched in chunks via /passes/photos); hasPhoto says who has one.
   const [users, firsts] = await Promise.all([
-    User.find(filter, { photo: 0 }).sort({ fullName: 1 }).limit(MAX_PASSES).collation({ locale: 'en' }).lean(),
+    User.aggregate([
+      { $match: filter },
+      { $addFields: { hasPhoto: { $gt: [{ $strLenBytes: { $ifNull: ['$photo', ''] } }, 0] } } },
+      { $project: { photo: 0 } },
+      { $sort: { fullName: 1 } },
+      { $limit: MAX_PASSES },
+    ]).collation({ locale: 'en' }),
     firstCheckinMap(),
   ]);
+  // Family members' passes show the associate's Employee ID, same as the single "Send pass" image.
+  const primaryIds = [...new Set(users.filter((u) => u.primaryId && !u.employeeCode).map((u) => String(u.primaryId)))];
+  const primaries = primaryIds.length ? await User.find({ _id: { $in: primaryIds } }, { employeeCode: 1 }).lean() : [];
+  const empByPrimary = new Map(primaries.map((p) => [String(p._id), p.employeeCode || null]));
   const items = await Promise.all(
-    users.map(async (u) => ({ user: toPublicUser(u, firsts.get(String(u._id)) || null), qrToken: await signPass(u) }))
+    users.map(async (u) => {
+      const user = toPublicUser(u, firsts.get(String(u._id)) || null);
+      user.hasPhoto = !!u.hasPhoto;
+      if (!user.employeeCode && u.primaryId) user.employeeCode = empByPrimary.get(String(u.primaryId)) || null;
+      return { user, qrToken: await signPass(u) };
+    })
   );
   res.json({ items });
+});
+
+// Photos for bulk pass images, a few at a time so each response stays small (serverless limit ~6 MB).
+export const MAX_PHOTO_IDS = 15;
+router.post('/passes/photos', async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((id) => mongoose.isValidObjectId(id)) : [];
+  if (!ids.length) throw new HttpError(400, 'Provide ids', 'ids');
+  if (ids.length > MAX_PHOTO_IDS) throw new HttpError(400, `At most ${MAX_PHOTO_IDS} ids per call`, 'ids');
+  const users = await User.find({ _id: { $in: ids }, photo: { $nin: [null, ''] } }, { photo: 1 }).lean();
+  res.json({ photos: Object.fromEntries(users.map((u) => [String(u._id), u.photo])) });
 });
 
 export default router;

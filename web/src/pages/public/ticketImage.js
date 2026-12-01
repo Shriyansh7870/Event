@@ -3,6 +3,8 @@ import { loadSrc } from '../../lib/image.js';
 
 const W = 900;
 const H = 1720;
+export const TICKET_W = W;
+export const TICKET_H = H;
 const C = {
   brand600: '#c92127',
   brand900: '#102642',
@@ -39,18 +41,29 @@ const relationLabel = (r) => RELATIONS[r] || (r ? r[0].toUpperCase() + r.slice(1
 const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 /**
+ * Single pass PNG (Send pass dialog, pass page). Bulk ZIP/PDF draw with drawTicket too, so every pass looks the same.
  * @param {{ qrCanvas: HTMLCanvasElement, user: object, eventName: string }} opts
  * @returns {Promise<Blob>}
  */
-export async function renderTicketPng({ qrCanvas, user, eventName, employeeCode, type = 'image/png' }) {
+export async function renderTicketPng({ type = 'image/png', ...opts }) {
+  const canvas = await drawTicket(opts);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Export failed'))), type, 0.9);
+  });
+}
+
+/** Draws the pass onto `canvas` (a new one if not given) and returns it. */
+export async function drawTicket({ qrCanvas, user, eventName, employeeCode, canvas = document.createElement('canvas') }) {
   const isFamily = !!user.primaryName;
   if (!qrCanvas) throw new Error('QR not ready');
   if (document.fonts?.ready) await document.fonts.ready.catch(() => {});
 
-  const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
 
   // Backdrop
   ctx.fillStyle = C.bg;
@@ -203,8 +216,5 @@ export async function renderTicketPng({ qrCanvas, user, eventName, employeeCode,
   ctx.font = font(500, 20);
   ctx.fillText('Service provider: TechfluenceX', W / 2, ty + th - 36);
   ctx.textAlign = 'left';
-
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Export failed'))), type, 0.9);
-  });
+  return canvas;
 }
