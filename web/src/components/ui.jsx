@@ -95,10 +95,11 @@ export function Spinner({ className }) {
   return <Loader2 className={cx('size-5 animate-spin text-brand-600', className)} />;
 }
 
-export function Logo({ className }) {
+// compact: smaller one-line version for narrow places like the admin sidebar.
+export function Logo({ className, compact = false }) {
   return (
     <Link to="/" className={cx('inline-flex items-center gap-2 font-extrabold tracking-tight text-ink-900', className)}>
-      <span className="flex min-w-0 flex-col leading-tight"><span className="text-[10px] uppercase tracking-[.2em] text-brand-600">{EVENT.date} · {EVENT.venue}</span><span className="font-serif text-[15px] sm:text-lg"><span className="max-[400px]:hidden">{EVENT.name}</span><span className="min-[401px]:hidden">Foundation Day 2026</span></span></span>
+      <span className={cx('flex min-w-0 flex-col', compact ? 'gap-1 leading-none' : 'leading-tight')}><span className="text-[10px] uppercase tracking-[.2em] text-brand-600">{EVENT.date} · {EVENT.venue}</span><span className={cx('font-serif', compact ? 'text-[15px] 2xl:text-base whitespace-nowrap' : 'text-[15px] sm:text-lg')}><span className="max-[400px]:hidden">{EVENT.name}</span><span className="min-[401px]:hidden">Foundation Day 2026</span></span></span>
     </Link>
   );
 }

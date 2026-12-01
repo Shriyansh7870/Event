@@ -20,8 +20,8 @@ function NavBadge({ badge, active }) {
 export function Sidebar({ groups, tab, onTab, badges, staff, onSignOut }) {
   return (
     <aside className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-64 2xl:w-72 flex-col bg-white border-r border-slate-200">
-      <div className="h-16 flex items-center px-5 border-b border-slate-100 shrink-0">
-        <Logo />
+      <div className="h-16 flex items-center px-5 border-b border-slate-100 shrink-0 overflow-hidden">
+        <Logo compact />
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6" aria-label="Dashboard sections">
         {groups.map((g) => (
