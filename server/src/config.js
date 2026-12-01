@@ -13,7 +13,8 @@ export const config = {
   jwtSecret: (process.env.JWT_SECRET || '').trim(),
   adminUsername: (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
-  eventName: process.env.EVENT_NAME || 'Honda Foundation Day 2026',
+  // Fixed on purpose: an old EVENT_NAME left on a host must not put the wrong name on passes.
+  eventName: 'Honda Foundation Day 2026',
   corsOrigin: (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean),
   trustProxy: (process.env.TRUST_PROXY || '').trim(),
   seedDemo: int(process.env.SEED_DEMO, 0),

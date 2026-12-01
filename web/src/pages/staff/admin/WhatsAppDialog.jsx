@@ -1,5 +1,6 @@
 // Preview + send an attendee's QR pass on WhatsApp.
 import { useEffect, useRef, useState } from 'react';
+import { EVENT } from '../../../lib/event.js';
 import { Check, Copy, Download, MessageCircle, Send, Share2, X } from 'lucide-react';
 import { Button, Spinner } from '../../../components/ui.jsx';
 import { loadQrcode, downloadBlob } from '../bulk/libs.js';
@@ -14,7 +15,8 @@ const toBase64 = (blob) => new Promise((resolve, reject) => {
 });
 
 function buildMessage(info) {
-  const { user, eventName, guests, qrToken } = info;
+  const { user, guests, qrToken } = info;
+  const eventName = EVENT.name;
   const link = `${info.appUrl || window.location.origin}/p#${qrToken}`;
   return [
     `Hello ${user.primaryName || user.fullName}, ${user.primaryName ? `${user.fullName}'s` : 'your'} entry pass for *${eventName}* is ready.`,
@@ -58,7 +60,7 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
         const QR = await loadQrcode();
         const qrCanvas = document.createElement('canvas');
         await QR.toCanvas(qrCanvas, d.qrToken, { width: 720, margin: 0, errorCorrectionLevel: 'M' });
-        const blob = await renderTicketPng({ qrCanvas, user: d.user, eventName: d.eventName });
+        const blob = await renderTicketPng({ qrCanvas, user: d.user, eventName: EVENT.name });
         if (!alive) return;
         url = URL.createObjectURL(blob);
         setInfo(d);
@@ -140,7 +142,7 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
               {info.mode === 'api' ? (
                 <>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-                    {[['Name', info.user.fullName], ['Event', info.eventName], ['Pass code', info.user.code], ['Mobile', info.phone], ['Guests', info.guests]].map(([k, v]) => (
+                    {[['Name', info.user.fullName], ['Event', EVENT.name], ['Pass code', info.user.code], ['Mobile', info.phone], ['Guests', info.guests]].map(([k, v]) => (
                       <div key={k} className="contents"><dt className="text-ink-500">{k}</dt><dd className="font-semibold text-ink-900 break-words">{v}</dd></div>
                     ))}
                   </dl>

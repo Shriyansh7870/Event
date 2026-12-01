@@ -8,7 +8,7 @@ import { Button, Card, Badge, Avatar, cx } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { EVENT } from '../../lib/event.js';
 import { useLang } from '../../lib/i18n.jsx';
-import { passStore, eventStore } from '../../lib/passStore.js';
+import { passStore } from '../../lib/passStore.js';
 import { PublicLayout, Alert } from './shared.jsx';
 import { renderTicketPng } from './ticketImage.js';
 
@@ -27,21 +27,9 @@ function useQrSize() {
   return size;
 }
 
+// The event name is fixed in lib/event.js, never taken from the server or an old cached value.
 function useEventName() {
-  const [name, setName] = useState(() => eventStore.get() || EVENT.name);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    api('/public-key', { signal: ctrl.signal })
-      .then((d) => {
-        if (d?.eventName) {
-          setName(d.eventName);
-          eventStore.set(d.eventName);
-        }
-      })
-      .catch(() => { /* offline — cached/fallback name is fine */ });
-    return () => ctrl.abort();
-  }, []);
-  return name;
+  return EVENT.name;
 }
 
 function formatDate(iso) {

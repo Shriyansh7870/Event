@@ -1,6 +1,6 @@
 // Admin "Bulk" tab: spreadsheet registration, bulk QR pass export, upload history.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../../../lib/api.js';
+import { EVENT } from '../../../lib/event.js';
 import BulkUpload, { downloadTemplate } from './BulkUpload.jsx';
 import StepGuide from './StepGuide.jsx';
 import BulkDownload from './BulkDownload.jsx';
@@ -13,7 +13,6 @@ export default function BulkTab({ call, online, onChanged, focusDownload = 0 }) 
   const [batchesLoading, setBatchesLoading] = useState(false);
   const [batchesError, setBatchesError] = useState('');
   const [preset, setPreset] = useState(null);
-  const [eventName, setEventName] = useState('');
   const [stage, setStage] = useState('empty');
   const downloadRef = useRef(null);
 
@@ -31,9 +30,6 @@ export default function BulkTab({ call, online, onChanged, focusDownload = 0 }) 
   }, [call]);
 
   useEffect(() => { loadBatches(); }, [loadBatches]);
-  useEffect(() => {
-    api('/public-key').then((k) => setEventName(k.eventName || '')).catch(() => {});
-  }, []);
 
   const openDownload = useCallback((batchId) => {
     setPreset({ batchId, at: Date.now() });
@@ -58,7 +54,7 @@ export default function BulkTab({ call, online, onChanged, focusDownload = 0 }) 
       <StepGuide current={current} onTemplate={() => downloadTemplate(toast)} onJump={jumpToDownloads} />
       <BulkUpload call={call} online={online} toast={toast} onUploaded={onUploaded} onDownloadBatch={openDownload} onStageChange={setStage} />
       <div ref={downloadRef} className="scroll-mt-24 min-w-0">
-        <BulkDownload call={call} online={online} toast={toast} batches={batches} preset={preset} eventName={eventName} />
+        <BulkDownload call={call} online={online} toast={toast} batches={batches} preset={preset} eventName={EVENT.name} />
       </div>
       <RecentBatches batches={batches} loading={batchesLoading} error={batchesError} onReload={loadBatches}
         onDownload={openDownload} highlight={preset?.batchId} />

@@ -6,6 +6,7 @@ import {
   LayoutDashboard, LogOut, MonitorSmartphone, RefreshCw, SearchX, ShieldCheck, Users, Volume2, VolumeX, X, XCircle,
 } from 'lucide-react';
 import { staffSession } from '../../lib/api.js';
+import { EVENT } from '../../lib/event.js';
 import { db, familyOf, findUserByCode, findUserById, firstCheckinFor, getAllMeta, recordCheckin, setMeta } from '../../lib/offlineDb.js';
 import { familyLabel } from '../../lib/family.js';
 import { looksLikeToken, reasonText, verifyPass } from '../../lib/passVerify.js';
@@ -176,7 +177,7 @@ function VerifyScreen({ session }) {
                 <span className="flex items-center gap-1 font-extrabold text-ink-900 leading-tight truncate">
                   {meta?.deviceName || 'Unnamed device'} <ChevronDown className="size-4 text-ink-400 shrink-0" />
                 </span>
-                <span className="block text-xs text-ink-500 truncate">{meta?.eventName || 'Teck Fluence X'} · {staffName}</span>
+                <span className="block text-xs text-ink-500 truncate">{EVENT.name} · {staffName}</span>
               </span>
             </button>
             <OnlinePill online={online} />
