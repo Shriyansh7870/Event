@@ -150,9 +150,12 @@ router.get('/batches', async (_req, res) => {
 });
 
 router.post('/passes', async (req, res) => {
-  const { batchId, ids, all } = req.body || {};
+  const { batchId, ids, all, approved } = req.body || {};
   let filter;
-  if (typeof batchId === 'string' && batchId) filter = { batchId };
+  if (approved === true) {
+    // Ready to distribute: active passes that are approved (null = approved by default: bulk uploads, pre-approval registrations).
+    filter = { status: 'active', $or: [{ approval: null }, { 'approval.status': 'approved' }] };
+  } else if (typeof batchId === 'string' && batchId) filter = { batchId };
   else if (Array.isArray(ids) && ids.length) {
     const valid = ids.filter((id) => mongoose.isValidObjectId(id));
     if (!valid.length) throw new HttpError(400, 'No valid ids', 'ids');

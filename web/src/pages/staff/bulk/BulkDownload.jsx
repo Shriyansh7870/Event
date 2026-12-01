@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Download, FileArchive, FileSpreadsheet, FileText, Layers, QrCode, RefreshCw, Users, X } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, Download, FileArchive, FileSpreadsheet, FileText, Layers, QrCode, RefreshCw, Users, X } from 'lucide-react';
 import { Button, Spinner, cx } from '../../../components/ui.jsx';
 import { EmptyState, Panel } from '../adminKit.jsx';
 import { formatBytes, formatDuration } from './parse.js';
@@ -19,7 +19,7 @@ const LAYOUTS = [
 ];
 
 export default function BulkDownload({ call, online, toast, batches, preset, eventName }) {
-  const [source, setSource] = useState('all');
+  const [source, setSource] = useState('approved');
   const [batchId, setBatchId] = useState('');
   const [layout, setLayout] = useState('grid');
   const [includeToken, setIncludeToken] = useState(false);
@@ -44,13 +44,13 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
     if (source === 'batch' && !batchId && batches?.length) setBatchId(batches.find((b) => b.created > 0)?.batchId || batches[0].batchId);
   }, [source, batchId, batches]);
 
-  const key = source === 'all' ? 'all' : batchId ? `batch:${batchId}` : null;
+  const key = source === 'batch' ? (batchId ? `batch:${batchId}` : null) : source;
 
   useEffect(() => {
     if (!key) { setData({ key: null, items: null, loading: false, error: '' }); return undefined; }
     const ctrl = new AbortController();
     setData((d) => ({ key, items: d.key === key ? d.items : null, loading: true, error: '' }));
-    call('/admin/passes', { method: 'POST', body: source === 'all' ? { all: true } : { batchId }, signal: ctrl.signal })
+    call('/admin/passes', { method: 'POST', body: source === 'approved' ? { approved: true } : source === 'all' ? { all: true } : { batchId }, signal: ctrl.signal })
       .then((res) => setData({ key, items: res.items || [], loading: false, error: '' }))
       .catch((e) => { if (e.name !== 'AbortError') setData({ key, items: null, loading: false, error: errorMessage(e, 'Could not load passes.') }); });
     return () => ctrl.abort();
@@ -81,7 +81,7 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
     const onProgress = ({ phase, done, total }) => setJob((j) => j && ({
       ...j, phase, done, total, renderStarted: j.renderStarted ?? performance.now(),
     }));
-    const tag = source === 'all' ? 'all' : batchId;
+    const tag = source === 'batch' ? batchId : source;
     try {
       const g = await import('./generators.js');
       let blob; let name;
@@ -135,6 +135,7 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
         icon={QrCode} title="Download QR passes" description="Files are generated on this device. Pick who to include, then a format below.">
         <fieldset disabled={!!job} className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4 min-w-0">
           <Segmented label="Attendees" value={source} onChange={setSource} className="shrink-0" options={[
+            { id: 'approved', label: 'Approved', icon: BadgeCheck },
             { id: 'all', label: 'All attendees', icon: Users },
             { id: 'batch', label: 'Upload batch', icon: Layers, disabled: !batches?.length && source !== 'batch' },
           ]} />
@@ -149,6 +150,8 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
                 </option>
               ))}
             </select>
+          ) : source === 'approved' ? (
+            <p className="text-sm text-ink-500">Approved, active passes only: ready to hand out. Pending, rejected and cancelled are left out.</p>
           ) : (
             <p className="text-sm text-ink-500">Everyone registered, sorted by name{!batches?.length && ' · no uploads yet'}.</p>
           )}
@@ -179,7 +182,7 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
       {items && count === 0 ? (
         <Panel className="lg:col-span-12">
           <EmptyState icon={QrCode} title="No attendees here yet">
-            {source === 'all' ? 'Register attendees or upload a spreadsheet first.' : 'This batch has no registered attendees.'}
+            {source === 'approved' ? 'No approved passes yet. Approve registrations in the Attendees tab first.' : source === 'all' ? 'Register attendees or upload a spreadsheet first.' : 'This batch has no registered attendees.'}
           </EmptyState>
         </Panel>
       ) : (

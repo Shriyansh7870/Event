@@ -2,7 +2,7 @@
 // Tab bodies live in ./admin/* (Bulk lives in ./bulk/* and is lazy-loaded, kept mounted once opened).
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { BarChart3, Download, FileSpreadsheet, IdCard, ScanLine, ShieldPlus, UserCheck, UserPlus, UserX, Users, XCircle } from 'lucide-react';
+import { BarChart3, Download, FileSpreadsheet, IdCard, QrCode, ScanLine, ShieldPlus, UserCheck, UserPlus, UserX, Users, XCircle } from 'lucide-react';
 import { api, ApiError, staffSession } from '../../lib/api.js';
 import { Button, Spinner } from '../../components/ui.jsx';
 import { useOnline } from './shared.jsx';
@@ -24,7 +24,7 @@ const GROUPS = [
     { id: 'checkins', label: 'Check-ins', icon: UserCheck },
   ] },
   { label: 'Manage', items: [
-    { id: 'bulk', label: 'Bulk upload', icon: FileSpreadsheet },
+    { id: 'bulk', label: 'Bulk & QR passes', icon: FileSpreadsheet },
     { id: 'staff', label: 'Staff', icon: ShieldPlus },
   ] },
 ];
@@ -96,6 +96,7 @@ function Dashboard({ session }) {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [staffFocus, setStaffFocus] = useState(0);
+  const [passesFocus, setPassesFocus] = useState(0);
   const [bulkOpened, setBulkOpened] = useState(false); // keep Bulk mounted once opened so uploads/exports survive tab switches
   if (tab === 'bulk' && !bulkOpened) setBulkOpened(true);
   const { exportCsv, exporting, exportError } = useCsvExport(call);
@@ -141,7 +142,12 @@ function Dashboard({ session }) {
 
   const action = {
     overview: <Button size="sm" icon={FileSpreadsheet} onClick={() => goTab('bulk')}>Upload Excel</Button>,
-    attendees: <Button size="sm" icon={Download} loading={exporting} onClick={exportCsv}>Export CSV</Button>,
+    attendees: (
+      <div className="flex gap-2">
+        <Button size="sm" variant="secondary" icon={QrCode} onClick={() => { setTab('bulk'); setPassesFocus((n) => n + 1); }}>Download QR passes</Button>
+        <Button size="sm" icon={Download} loading={exporting} onClick={exportCsv}>Export CSV</Button>
+      </div>
+    ),
     checkins: <Button size="sm" icon={ScanLine} to="/verify">Open verifier</Button>,
     staff: <Button size="sm" icon={UserPlus} onClick={() => setStaffFocus((n) => n + 1)}>Add staff</Button>,
   }[tab];
@@ -180,7 +186,7 @@ function Dashboard({ session }) {
             {bulkOpened && (
               <div hidden={tab !== 'bulk'}>
                 <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}>
-                  <BulkTab call={call} online={online} onChanged={loadStats} />
+                  <BulkTab call={call} online={online} onChanged={loadStats} focusDownload={passesFocus} />
                 </Suspense>
               </div>
             )}

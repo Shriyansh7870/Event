@@ -7,7 +7,7 @@ import BulkDownload from './BulkDownload.jsx';
 import RecentBatches from './RecentBatches.jsx';
 import { Toasts, errorMessage, useToasts } from './common.jsx';
 
-export default function BulkTab({ call, online, onChanged }) {
+export default function BulkTab({ call, online, onChanged, focusDownload = 0 }) {
   const { items: toasts, push: toast, dismiss } = useToasts();
   const [batches, setBatches] = useState(null);
   const [batchesLoading, setBatchesLoading] = useState(false);
@@ -39,6 +39,13 @@ export default function BulkTab({ call, online, onChanged }) {
     setPreset({ batchId, at: Date.now() });
     requestAnimationFrame(() => downloadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }, []);
+
+  // "Download QR passes" from the Attendees tab: jump straight to the download section.
+  useEffect(() => {
+    if (!focusDownload) return undefined;
+    const t = setTimeout(() => downloadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    return () => clearTimeout(t);
+  }, [focusDownload]);
 
   const onUploaded = useCallback(() => { loadBatches(); onChanged?.(); }, [loadBatches, onChanged]);
 
