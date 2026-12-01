@@ -74,11 +74,11 @@ export const MAX_FAMILY = 5;
  * Associate (employee) registration form.
  * Returns { attending: false, employeeCode, fullName, phone } or the full attending registration.
  */
-export const EMPLOYEE_CODE_RE = /^\d{3,15}$/; // numbers only
+export const EMPLOYEE_CODE_RE = /^\d{1,15}$/; // numbers only
 
 export function validateEmployeeRegistration(body = {}, { routes = [], designations = [] } = {}) {
   const employeeCode = text(body.employeeCode).toUpperCase();
-  if (!EMPLOYEE_CODE_RE.test(employeeCode)) throw new HttpError(400, 'Employee ID must be numbers only (3–15 digits)', 'employeeCode');
+  if (!EMPLOYEE_CODE_RE.test(employeeCode)) throw new HttpError(400, 'Employee ID must be numbers only (1–15 digits)', 'employeeCode');
   const designation = text(body.designation);
   if (!designation || (designations.length && !designations.includes(designation))) throw new HttpError(400, 'Select your designation', 'designation');
   const fullName = text(body.fullName);

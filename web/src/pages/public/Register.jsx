@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle, ArrowLeft, ArrowRight, Bus, Camera, CheckCircle2, Hash, ImagePlus, Leaf, Lock, MapPin, Phone, Plus,
-  Trash2, User, Users, Drumstick, HeartHandshake, Headset, ScrollText,
+  Trash2, User, Users, Drumstick, HeartHandshake, Headset, ScrollText, BadgeCheck, ShieldCheck,
 } from 'lucide-react';
 import { Button, Card, Spinner, cx } from '../../components/ui.jsx';
 import { api, ApiError } from '../../lib/api.js';
@@ -218,13 +218,50 @@ export function Coordinators({ list, className, light = false }) {
   );
 }
 
+/** Name and designation from the company employee list, shown once the Employee ID is verified. */
+function EmployeeCard({ v, checking }) {
+  const { t } = useLang();
+  if (checking) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200 md:mt-7" aria-live="polite">
+        <Spinner className="size-4 text-brand-600" />
+        <span className="text-sm text-ink-600">{t('Verifying with company records…')}</span>
+      </div>
+    );
+  }
+  if (!v.fullName) {
+    return (
+      <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-sm text-ink-500 md:mt-7">
+        <ShieldCheck className="size-5 shrink-0 text-ink-400" />
+        <span>{t('Enter your Employee ID. Your name and designation will be filled in from company records.')}</span>
+      </div>
+    );
+  }
+  const ok = v.verified;
+  return (
+    <div className={`flex items-start gap-3 rounded-xl px-4 py-3 ring-1 md:mt-7 ${ok ? 'bg-success-50 ring-success-500/25' : 'bg-warn-50 ring-warn-500/25'}`} aria-live="polite">
+      <BadgeCheck className={`mt-0.5 size-5 shrink-0 ${ok ? 'text-success-600' : 'text-warn-600'}`} />
+      <div className="min-w-0">
+        <p className="font-semibold text-ink-900 truncate">{v.fullName}</p>
+        <p className="text-sm text-ink-600">{v.designation || '—'}</p>
+        <p className={`mt-0.5 text-xs font-semibold ${ok ? 'text-success-600' : 'text-warn-600'}`}>
+          {ok ? t('Verified — you are eligible to register') : t('Already registered')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // ---------- validation ----------
+
+const NOT_FOUND = 'This Employee ID is not in the company records. Check the number, or contact the IR department.';
 
 function validate(v) {
   const e = {};
-  if (!/^\d{3,15}$/.test(v.employeeCode.trim())) e.employeeCode = v.employeeCode.trim() ? 'Employee ID must be numbers only (3–15 digits).' : 'Please enter your Employee ID.';
+  if (!/^\d{1,15}$/.test(v.employeeCode.trim())) e.employeeCode = v.employeeCode.trim() ? 'Employee ID must be numbers only (1–15 digits).' : 'Please enter your Employee ID.';
+  else if (v.idNotFound) e.employeeCode = NOT_FOUND;
   else if (v.idTaken) e.employeeCode = 'This Employee ID is already registered. Use “Find my pass” or contact the coordinator.';
-  if (!v.designation) e.designation = 'Select your designation.';
+  else if (!v.verified) e.employeeCode = 'Please wait while we verify your Employee ID.';
   if (v.attending === 'no' && !v.consent) e.consent1 = 'Please accept the declaration to continue.';
   const nameErr = validators.fullName(v.fullName);
   if (nameErr) e.fullName = nameErr.replace('your full name', 'your name');
@@ -273,7 +310,7 @@ const stepOf = (key) => Number(Object.keys(STEP_FIELDS).find((n) => STEP_FIELDS[
 const errorsFor = (errs, stepSet) => Object.fromEntries(Object.entries(errs).filter(([k]) => stepSet.has(stepOf(k))));
 
 const initial = {
-  employeeCode: '', designation: '', idTaken: false, consent: false, fullName: '', phone: '', attending: '', foodPreference: '', photo: null,
+  employeeCode: '', designation: '', idTaken: false, idNotFound: false, verified: false, consent: false, fullName: '', phone: '', attending: '', foodPreference: '', photo: null,
   withFamily: '', family: [], transportRequired: '', route: '', landmark: '',
 };
 
@@ -291,7 +328,7 @@ export default function Register() {
   const [formError, setFormError] = useState(null);
   const [options, setOptions] = useState({}); // routes, designations, coordinators
   const routes = options.routes ?? null;
-  const [idCheck, setIdCheck] = useState(''); // '' | 'checking' | 'ok' | 'taken'
+  const [idCheck, setIdCheck] = useState(''); // '' | 'checking' | 'ok' | 'taken' | 'notfound' | 'error'
   const [declined, setDeclined] = useState(null); // name, after a "No" is saved
   const busyRef = useRef(false);
   const topRef = useRef(null);
@@ -304,8 +341,9 @@ export default function Register() {
     return () => ctrl.abort();
   }, []);
 
-  // Live duplicate check of the employee ID (debounced).
-  const idValid = /^\d{3,15}$/.test(v.employeeCode);
+  // Live check of the employee ID against the company employee list (debounced).
+  // A match fills in the name and designation on record and unlocks the rest of the form.
+  const idValid = /^\d{1,15}$/.test(v.employeeCode);
   useEffect(() => {
     if (!idValid) { setIdCheck(''); return undefined; }
     setIdCheck('checking');
@@ -313,14 +351,26 @@ export default function Register() {
     const t = setTimeout(() => {
       api(`/employee-code/${v.employeeCode}`, { signal: ctrl.signal })
         .then((d) => {
-          setIdCheck(d.available ? 'ok' : 'taken');
-          if (!d.available) {
-            setV((cur) => (cur.employeeCode === v.employeeCode ? { ...cur, idTaken: true } : cur));
+          const status = !d.found ? 'notfound' : d.available ? 'ok' : 'taken';
+          setIdCheck(status);
+          setV((cur) => (cur.employeeCode !== v.employeeCode ? cur : {
+            ...cur,
+            verified: status === 'ok',
+            idTaken: status === 'taken',
+            idNotFound: status === 'notfound',
+            fullName: d.found ? d.name : '',
+            designation: d.found ? d.designation : '',
+          }));
+          if (status !== 'ok') {
             setTried((cur) => new Set(cur).add(1));
-            setErrors((cur) => ({ ...cur, employeeCode: 'This Employee ID is already registered. Use “Find my pass” or contact the coordinator.' }));
+            setErrors((cur) => ({ ...cur, employeeCode: status === 'notfound' ? NOT_FOUND : 'This Employee ID is already registered. Use “Find my pass” or contact the coordinator.' }));
+          } else {
+            // Fresh start for the fields that just appeared: no errors until they try to continue.
+            setTried((cur) => { const n = new Set(cur); n.delete(1); return n; });
+            setErrors((cur) => Object.fromEntries(Object.entries(cur).filter(([k]) => stepOf(k) !== 1)));
           }
         })
-        .catch(() => setIdCheck(''));
+        .catch(() => setIdCheck('error'));
     }, 400);
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [v.employeeCode, idValid]);
@@ -516,23 +566,23 @@ export default function Register() {
             {step === 1 && <Section n={1} total={yes ? 4 : 1} title="Your details">
               <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">
                 <TextField label={bi('Employee ID')} icon={Hash} ref={ref('employeeCode')} value={v.employeeCode} inputMode="numeric" pattern="[0-9]*" autoComplete="off" spellCheck={false} placeholder="e.g. 12345" maxLength={15}
-                  onChange={(e) => set({ employeeCode: e.target.value.replace(/\D/g, ''), idTaken: false })} error={errors.employeeCode}
-                  hint={idCheck === 'checking' ? 'Checking…' : idCheck === 'ok' ? '✓ Employee ID available' : 'Numbers only, as on your ID card'} />
-                <Select label="Designation" value={v.designation} innerRef={ref('designation')} error={errors.designation}
-                  placeholder={options.designations ? 'Select designation' : 'Loading…'}
-                  options={(options.designations || []).map((d) => ({ id: d, label: d }))} onChange={(designation) => set({ designation })} />
-                <TextField label={bi('Associate name')} icon={User} ref={ref('fullName')} value={v.fullName} autoComplete="name" autoCapitalize="words" placeholder="As per company records" maxLength={80}
-                  onChange={(e) => set({ fullName: e.target.value })} error={errors.fullName} />
+                  onChange={(e) => set({ employeeCode: e.target.value.replace(/\D/g, ''), idTaken: false, idNotFound: false, verified: false, fullName: '', designation: '' })} error={errors.employeeCode}
+                  hint={idCheck === 'checking' ? 'Verifying with company records…' : idCheck === 'error' ? 'Could not verify right now. Check your connection and retype the ID.' : 'Numbers only, as on your ID card'} />
+                <EmployeeCard v={v} checking={idCheck === 'checking'} />
+              </div>
+              {v.verified && (
+              <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">
                 <TextField label={bi('WhatsApp mobile number')} icon={Phone} ref={ref('phone')} value={v.phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210"
                   hint="Your QR pass will be shared here." onChange={(e) => set({ phone: e.target.value })} error={errors.phone} />
                 <Choice label="Are you willing to attend Foundation Day?" name="attending" value={v.attending} options={YES_NO} innerRef={ref('attending')}
                   onChange={(x) => set({ attending: x })} error={errors.attending} />
               </div>
-              {!v.attending && (
+              )}
+              {v.verified && !v.attending && (
                 <p className="text-sm text-ink-500">{t('Choose Yes to add your food preference, photo, transport and family. Choose No to just record your response.')}</p>
               )}
-              {v.attending === 'no' && <Consent checked={v.consent} onChange={(consent) => set({ consent })} error={errors.consent1} innerRef={ref('consent1')} />}
-              {v.attending === 'no' && (
+              {v.verified && v.attending === 'no' && <Consent checked={v.consent} onChange={(consent) => set({ consent })} error={errors.consent1} innerRef={ref('consent1')} />}
+              {v.verified && v.attending === 'no' && (
                 <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm text-ink-600">
                   <HeartHandshake className="mt-0.5 size-5 shrink-0 text-brand-600" />
                   <p><strong className="text-ink-900">{t('Not attending this time?')}</strong> {t('We\'ll record your response; no pass is created. If your plans change, fill in the form again and choose “Yes”.')}</p>

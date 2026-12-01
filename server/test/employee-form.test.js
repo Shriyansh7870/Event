@@ -30,16 +30,26 @@ test('associate form: not attending list, family details and transport', async (
 
     const opts = (await req('/form-options')).body;
     assert.deepEqual(opts.routes, ['North', 'South']);
-    assert.ok(opts.designations.includes('Engineer'));
-    // Employee ID format, designation and consent are enforced.
-    const form = { employeeCode: '200200', designation: 'Engineer', consent: true, fullName: 'Asha', phone: '9000000200', attending: 'no' };
+
+    // Employee master list (admin import). Names ending in " ." are cleaned.
+    const imp = await req('/admin/employees/import', { rows: [
+      { code: '100100', name: 'Ravi K .', designation: 'Engineer' },
+      { code: '200200', name: 'Asha', designation: 'Manager' },
+      { code: 'X1', name: 'Bad code', designation: 'Manager' },
+    ] }, true);
+    assert.deepEqual([imp.status, imp.body.added, imp.body.skipped, imp.body.total], [200, 2, 1, 2]);
+
+    // Only IDs on the master list can register; name and designation come from the list.
+    const form = { employeeCode: '200200', designation: 'Engineer', consent: true, fullName: 'Someone else', phone: '9000000200', attending: 'no' };
     assert.equal((await req('/register', { ...form, employeeCode: 'AB123' })).body.field, 'employeeCode');
-    assert.equal((await req('/register', { ...form, designation: 'Pilot' })).body.field, 'designation');
+    const stranger = await req('/register', { ...form, employeeCode: '999999' });
+    assert.deepEqual([stranger.status, stranger.body.field], [403, 'employeeCode']);
+    assert.deepEqual((await req('/employee-code/999999')).body, { valid: true, found: false, available: false });
     assert.equal((await req('/register', { ...form, consent: false })).body.field, 'consent');
 
     // "No" is stored separately, without a pass.
-    const no = await req('/register', { employeeCode: '100100', fullName: 'Ravi K', phone: '9000000100', attending: 'no', designation: 'Engineer', consent: true });
-    assert.deepEqual([no.status, no.body.notAttending], [201, true]);
+    const no = await req('/register', { employeeCode: '100100', fullName: 'Typed name', phone: '9000000100', attending: 'no', designation: 'Pilot', consent: true });
+    assert.deepEqual([no.status, no.body.notAttending, no.body.fullName], [201, true, 'Ravi K']);
     const list = (await req('/admin/not-attending?search=100100', null, true)).body;
     assert.deepEqual([list.total, list.items[0].fullName], [1, 'Ravi K']);
     assert.equal((await req('/admin/stats', null, true)).body.notAttending, 1);
@@ -58,9 +68,10 @@ test('associate form: not attending list, family details and transport', async (
     assert.equal((await req('/register', { ...full, photo: '' })).body.field, 'photo');
 
     // Changing to "Yes" registers them and removes the "No" entry.
-    assert.deepEqual((await req('/employee-code/100100')).body, { valid: true, available: true });
+    const check = { valid: true, found: true, name: 'Ravi K', designation: 'Engineer' };
+    assert.deepEqual((await req('/employee-code/100100')).body, { ...check, available: true });
     const yes = await req('/register', full);
-    assert.deepEqual((await req('/employee-code/100100')).body, { valid: true, available: false });
+    assert.deepEqual((await req('/employee-code/100100')).body, { ...check, available: false });
     assert.equal(yes.status, 201);
     assert.equal(yes.body.user.employeeCode, '100100');
     assert.equal(yes.body.members.length, 2);
@@ -72,6 +83,12 @@ test('associate form: not attending list, family details and transport', async (
     assert.equal(cancel.notify.mode, 'manual');
     assert.equal(cancel.notify.to, '919000000100');
     assert.match(cancel.notify.text, /Reason: Duplicate entry/);
+
+    // Employees tab: registration status per employee.
+    const emps = (await req('/admin/employees', null, true)).body;
+    assert.deepEqual(emps.counts, { all: 2, registered: 1, declined: 0, pending: 1 });
+    assert.deepEqual(emps.items.map((e) => [e.code, e.status]), [['100100', 'registered'], ['200200', 'pending']]);
+    assert.equal((await req('/admin/employees?status=pending&search=asha', null, true)).body.total, 1);
 
     const found = (await req('/admin/users?search=100100', null, true)).body.items;
     assert.ok(found.some((u) => u.employeeCode === '100100'));

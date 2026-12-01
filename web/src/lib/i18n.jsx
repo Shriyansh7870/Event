@@ -74,6 +74,13 @@ export const KN = {
   'Please enter your Employee ID.': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಉದ್ಯೋಗಿ ಐಡಿ ನಮೂದಿಸಿ.',
   'e.g. 12345': 'ಉದಾ. 12345',
   'Checking…': 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…',
+  'Verifying with company records…': 'ಕಂಪನಿ ದಾಖಲೆಗಳೊಂದಿಗೆ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…',
+  'Enter your Employee ID. Your name and designation will be filled in from company records.': 'ನಿಮ್ಮ ಉದ್ಯೋಗಿ ಐಡಿ ನಮೂದಿಸಿ. ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಹುದ್ದೆಯನ್ನು ಕಂಪನಿ ದಾಖಲೆಗಳಿಂದ ತುಂಬಲಾಗುತ್ತದೆ.',
+  'Verified — you are eligible to register': 'ಪರಿಶೀಲಿಸಲಾಗಿದೆ — ನೀವು ನೋಂದಾಯಿಸಲು ಅರ್ಹರು',
+  'Already registered': 'ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ',
+  'This Employee ID is not in the company records. Check the number, or contact the IR department.': 'ಈ ಉದ್ಯೋಗಿ ಐಡಿ ಕಂಪನಿ ದಾಖಲೆಗಳಲ್ಲಿ ಇಲ್ಲ. ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಅಥವಾ IR ವಿಭಾಗವನ್ನು ಸಂಪರ್ಕಿಸಿ.',
+  'Please wait while we verify your Employee ID.': 'ನಿಮ್ಮ ಉದ್ಯೋಗಿ ಐಡಿ ಪರಿಶೀಲಿಸುವವರೆಗೆ ದಯವಿಟ್ಟು ಕಾಯಿರಿ.',
+  'Could not verify right now. Check your connection and retype the ID.': 'ಈಗ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಐಡಿ ಮರು ನಮೂದಿಸಿ.',
   '✓ Employee ID available': '✓ ಉದ್ಯೋಗಿ ಐಡಿ ಲಭ್ಯವಿದೆ',
   'About you': 'ನಿಮ್ಮ ಬಗ್ಗೆ',
   'For your event ID card and meals': 'ನಿಮ್ಮ ಗುರುತಿನ ಚೀಟಿ ಮತ್ತು ಊಟಕ್ಕಾಗಿ',
@@ -136,7 +143,7 @@ export const KN = {
   'Back to the form': 'ಫಾರ್ಮ್‌ಗೆ ಹಿಂತಿರುಗಿ',
 
   // validation
-  'Employee ID must be numbers only (3–15 digits).': 'ಉದ್ಯೋಗಿ ಐಡಿ ಅಂಕೆಗಳು ಮಾತ್ರ ಇರಬೇಕು (3–15 ಅಂಕೆಗಳು).',
+  'Employee ID must be numbers only (1–15 digits).': 'ಉದ್ಯೋಗಿ ಐಡಿ ಅಂಕೆಗಳು ಮಾತ್ರ ಇರಬೇಕು (1–15 ಅಂಕೆಗಳು).',
   'This Employee ID is already registered. Use “Find my pass” or contact the coordinator.': 'ಈ ಉದ್ಯೋಗಿ ಐಡಿ ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ. “ನನ್ನ ಪಾಸ್ ಹುಡುಕಿ” ಬಳಸಿ ಅಥವಾ ಸಂಯೋಜಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.',
   'Select your designation.': 'ನಿಮ್ಮ ಹುದ್ದೆ ಆಯ್ಕೆಮಾಡಿ.',
   'Please enter your name.': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರು ನಮೂದಿಸಿ.',

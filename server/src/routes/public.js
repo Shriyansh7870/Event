@@ -10,6 +10,7 @@ import { verifyPass, getKid, getPublicJwk } from '../keys.js';
 import { EMPLOYEE_CODE_RE } from '../lib/validate.js';
 import { registerLimiter, lookupLimiter, statusLimiter } from '../middleware/rateLimit.js';
 import { config } from '../config.js';
+import { findEmployee } from '../lib/employees.js';
 
 const router = Router();
 
@@ -35,7 +36,16 @@ router.get('/public-key', (_req, res) => {
 router.post('/register', registerLimiter, async (req, res) => {
   // The associate form sends an employee code; the older/simple form (and the mobile app) does not.
   const employeeForm = req.body?.employeeCode != null;
-  const parsed = employeeForm ? validateEmployeeRegistration(req.body, { routes: config.transportRoutes, designations: config.designations }) : validateRegistration(req.body);
+  let body = req.body;
+  if (employeeForm) {
+    // Only employees on the company master list may register; their name and designation come from that list.
+    const code = String(body.employeeCode ?? '').trim();
+    if (!EMPLOYEE_CODE_RE.test(code)) throw new HttpError(400, 'Employee ID must be numbers only (1–15 digits)', 'employeeCode');
+    const employee = await findEmployee(code);
+    if (!employee) throw new HttpError(403, 'This Employee ID is not in the company records. Contact the IR department.', 'employeeCode');
+    body = { ...body, employeeCode: employee.code, fullName: employee.name, designation: employee.designation || 'Associate' };
+  }
+  const parsed = employeeForm ? validateEmployeeRegistration(body, { routes: config.transportRoutes }) : validateRegistration(body);
   const { attending, ...data } = parsed;
 
   if (employeeForm && !attending) {
@@ -85,11 +95,18 @@ router.post('/pass/lookup', lookupLimiter, async (req, res) => {
   res.json({ user: toPublicUser(user, first), qrToken, members: await familyPasses(user._id) });
 });
 
-// Live check on the form: is this employee ID already registered? (Only says yes/no.)
+// Verifies the ID against the employee master list. Returns the name and designation on record
+// (shown on the form for the employee to confirm) and whether it is already registered.
 router.get('/employee-code/:code', statusLimiter, async (req, res) => {
-  const code = String(req.params.code || '').trim().toUpperCase();
-  if (!EMPLOYEE_CODE_RE.test(code)) return res.json({ valid: false, available: false });
-  res.json({ valid: true, available: !(await User.exists({ employeeCode: code })) });
+  const code = String(req.params.code || '').trim();
+  if (!EMPLOYEE_CODE_RE.test(code)) return res.json({ valid: false, found: false, available: false });
+  const employee = await findEmployee(code);
+  if (!employee) return res.json({ valid: true, found: false, available: false });
+  res.json({
+    valid: true, found: true,
+    available: !(await User.exists({ employeeCode: code })),
+    name: employee.name, designation: employee.designation || '',
+  });
 });
 
 // The saved pass page polls this until the registration is approved, then gets its QR passes.

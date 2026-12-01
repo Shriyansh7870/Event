@@ -4,8 +4,9 @@ import { Device } from './Device.js';
 import { Staff } from './Staff.js';
 import { Batch } from './Batch.js';
 import { NotAttending } from './NotAttending.js';
+import { Employee } from './Employee.js';
 
-export { User, Checkin, Device, Staff, Batch, NotAttending };
+export { User, Checkin, Device, Staff, Batch, NotAttending, Employee };
 
 /** Build indexes before serving traffic (unique indexes back the 409 / idempotency logic). */
 export async function initModels() {
@@ -22,5 +23,6 @@ export async function initModels() {
   }
   await User.createIndexes();
   await NotAttending.createIndexes();
-  await Promise.all([User.init(), NotAttending.init(), Checkin.init(), Device.init(), Staff.init(), Batch.init()]);
+  await Employee.createIndexes();
+  await Promise.all([User.init(), NotAttending.init(), Employee.init(), Checkin.init(), Device.init(), Staff.init(), Batch.init()]);
 }

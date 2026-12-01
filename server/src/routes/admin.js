@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import { User, Checkin, Device, Staff, NotAttending } from '../models/index.js';
+import { User, Checkin, Device, Staff, NotAttending, Employee } from '../models/index.js';
+import { normalizeEmployees, saveEmployees } from '../lib/employees.js';
 import { HttpError } from '../lib/errors.js';
 import { toCheckin, toPublicUser } from '../lib/serialize.js';
 import { escapeRegex, normalizePhone } from '../lib/validate.js';
@@ -37,7 +38,7 @@ router.get('/stats', async (_req, res) => {
   startOfToday.setHours(0, 0, 0, 0);
   const windowStart = Math.floor(now / HOUR) * HOUR - 11 * HOUR;
 
-  const [totalUsers, checkedIn, duplicates, registrationsToday, devices, recentRaw, windowRows, awaitingApproval, notAttending] = await Promise.all([
+  const [totalUsers, checkedIn, duplicates, registrationsToday, devices, recentRaw, windowRows, awaitingApproval, notAttending, employees] = await Promise.all([
     User.countDocuments(),
     Checkin.countDocuments({ duplicate: false }),
     Checkin.countDocuments({ duplicate: true }),
@@ -47,6 +48,7 @@ router.get('/stats', async (_req, res) => {
     Checkin.find({ duplicate: false, scannedAt: { $gte: new Date(windowStart) } }, { scannedAt: 1 }).lean(),
     User.countDocuments({ 'approval.status': 'pending' }),
     NotAttending.countDocuments(),
+    Employee.estimatedDocumentCount(),
   ]);
 
   const recentUsers = await User.find({ _id: { $in: recentRaw.map((c) => c.userId) } }, { fullName: 1, code: 1 }).lean();
@@ -66,6 +68,7 @@ router.get('/stats', async (_req, res) => {
     registrationsToday,
     awaitingApproval,
     notAttending,
+    employees,
     devices: devices.map((d) => ({
       deviceId: d._id,
       deviceName: d.deviceName,
@@ -234,6 +237,86 @@ router.get('/not-attending', async (req, res) => {
     items: rows.map((r) => ({ id: String(r._id), employeeCode: r.employeeCode, designation: r.designation || null, fullName: r.fullName, phone: r.phone, createdAt: r.createdAt?.toISOString(), updatedAt: r.updatedAt?.toISOString() })),
     total, page, pages: Math.max(1, Math.ceil(total / limit)),
   });
+});
+
+// ---------- Employee master list ----------
+// Everyone on this list may register; the tab shows who has registered, declined or not responded yet.
+const EMPLOYEE_STATUSES = ['registered', 'declined', 'pending'];
+
+router.get('/employees', async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  const status = EMPLOYEE_STATUSES.includes(req.query.status) ? req.query.status : '';
+  const designation = typeof req.query.designation === 'string' ? req.query.designation.trim() : '';
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 25));
+
+  const [regCodes, naCodes, designations] = await Promise.all([
+    User.distinct('employeeCode', { employeeCode: { $type: 'string' } }),
+    NotAttending.distinct('employeeCode'),
+    Employee.distinct('designation'),
+  ]);
+  const byStatus = {
+    registered: { code: { $in: regCodes } },
+    declined: { code: { $in: naCodes } },
+    pending: { code: { $nin: [...regCodes, ...naCodes] } },
+  };
+  const base = {};
+  if (designation) base.designation = designation;
+  if (search) {
+    const rx = new RegExp(escapeRegex(search), 'i');
+    base.$or = [{ name: rx }, { code: /^\d+$/.test(search) ? new RegExp(`^${search}`) : rx }];
+  }
+  const filter = status ? { ...base, ...byStatus[status] } : base;
+
+  const [total, rows, all, registered, declined] = await Promise.all([
+    Employee.countDocuments(filter),
+    Employee.find(filter).collation({ locale: 'en', numericOrdering: true }).sort({ code: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Employee.countDocuments(base),
+    Employee.countDocuments({ ...base, ...byStatus.registered }),
+    Employee.countDocuments({ ...base, ...byStatus.declined }),
+  ]);
+
+  // Registration details for the rows on this page.
+  const codes = rows.map((r) => r.code);
+  const users = await User.find({ employeeCode: { $in: codes } }, { employeeCode: 1, code: 1, phone: 1, approval: 1, status: 1, createdAt: 1 }).lean();
+  const regByCode = new Map(users.map((u) => [u.employeeCode, u]));
+  const naSet = new Set(naCodes);
+
+  res.json({
+    items: rows.map((r) => {
+      const u = regByCode.get(r.code);
+      return {
+        code: r.code, name: r.name, designation: r.designation || '',
+        status: u ? 'registered' : naSet.has(r.code) ? 'declined' : 'pending',
+        registration: u ? { id: String(u._id), passCode: u.code, phone: u.phone, approval: u.approval?.status || 'approved', cancelled: u.status === 'cancelled', at: u.createdAt?.toISOString() } : null,
+      };
+    }),
+    total, page, pages: Math.max(1, Math.ceil(total / limit)),
+    counts: { all, registered, declined, pending: all - registered - declined },
+    designations: designations.filter(Boolean).sort(),
+  });
+});
+
+// Upload of the HR master list: { rows: [{ code, name, designation }], replace?: boolean }.
+router.post('/employees/import', async (req, res) => {
+  const { rows, skipped } = normalizeEmployees(req.body?.rows);
+  if (!rows.length) throw new HttpError(400, 'No valid employees found in the file');
+  const result = await saveEmployees(rows, { replace: req.body?.replace === true });
+  res.json({ ...result, skipped: skipped.length, skippedRows: skipped.slice(0, 20) });
+});
+
+router.post('/employees', async (req, res) => {
+  const { rows, skipped } = normalizeEmployees([req.body]);
+  if (!rows.length) throw new HttpError(400, skipped[0]?.reason || 'Invalid employee');
+  if (await Employee.exists({ code: rows[0].code })) throw new HttpError(409, 'An employee with this code already exists', 'code');
+  await Employee.create(rows[0]);
+  res.status(201).json({ employee: rows[0] });
+});
+
+router.delete('/employees/:code', async (req, res) => {
+  const r = await Employee.deleteOne({ code: String(req.params.code) });
+  if (!r.deletedCount) throw new HttpError(404, 'Employee not found');
+  res.json({ ok: true });
 });
 
 router.get('/duplicates', async (_req, res) => {
