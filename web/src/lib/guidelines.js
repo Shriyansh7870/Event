@@ -9,7 +9,7 @@ export const CONTACTS = [
 
 export const GUIDELINES = {
   en: {
-    title: 'Nomination form for Foundation Day 2026',
+    title: 'Nomination form for Foundation Day - 2026',
     points: [
       'Associates can come only with 5 dependents.',
       'Dependents are Spouse, Child-1, Child-2, Father & Mother. (Nomination for a child up to 2 years is not required.)',
@@ -22,9 +22,10 @@ export const GUIDELINES = {
     dateLabel: 'Date',
     deadlineLabel: 'Last date',
     contactLabel: 'For any clarification, contact the IR department',
+    privacy: 'When you submit this form, it will not automatically collect your details like name and email address unless you provide it yourself.',
   },
   kn: {
-    title: 'ಫೌಂಡೇಶನ್ ಡೇ 2026 ನಾಮನಿರ್ದೇಶನ ಫಾರ್ಮ್',
+    title: 'ಫೌಂಡೇಶನ್ ಡೇ - 2026 ನಾಮನಿರ್ದೇಶನ ಫಾರ್ಮ್',
     points: [
       'ಅಸೋಸೀಯೇಟ್ ಗಳು 5 ಅವಲಂಬಿತರೊಂದಿಗೆ ಮಾತ್ರ ಬರಬಹುದು.',
       'ಅವಲಂಬಿತರು- ಸಂಗಾತಿ, ಮಗು-1 & ಮಗು-2, ತಂದೆ ಮತ್ತು ತಾಯಿ. (2 ವರ್ಷದೊಳಗಿನ ಮಗುವಿಗೆ ನಾಮ ನಿರ್ದೇಶನ ಅಗತ್ಯವಿಲ್ಲ.)',
@@ -37,5 +38,6 @@ export const GUIDELINES = {
     dateLabel: 'ದಿನಾಂಕ',
     deadlineLabel: 'ಕೊನೆಯ ದಿನಾಂಕ',
     contactLabel: 'ಯಾವುದೇ ಸ್ಪಷ್ಟೀಕರಣಕ್ಕಾಗಿ IR ವಿಭಾಗವನ್ನು ಸಂಪರ್ಕಿಸಿ',
+    privacy: 'ನೀವು ಈ ಫಾರ್ಮ್ ಅನ್ನು ಸಲ್ಲಿಸಿದಾಗ, ನೀವೇ ನೀಡದ ಹೊರತು ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಇಮೇಲ್ ವಿಳಾಸದಂತಹ ವಿವರಗಳನ್ನು ಅದು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸಂಗ್ರಹಿಸುವುದಿಲ್ಲ.',
   },
 };

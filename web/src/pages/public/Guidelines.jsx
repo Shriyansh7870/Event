@@ -51,6 +51,8 @@ function Body() {
           ))}
         </ul>
       </div>
+
+      {g.privacy && <p className="mt-5 border-t border-slate-100 pt-4 text-xs leading-relaxed text-ink-500">{g.privacy}</p>}
     </>
   );
 }
