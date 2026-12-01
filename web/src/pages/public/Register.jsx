@@ -14,6 +14,7 @@ import { EVENT } from '../../lib/event.js';
 import { useLang } from '../../lib/i18n.jsx';
 import { DEADLINE } from '../../lib/guidelines.js';
 import { GuidelinesDialog, useGuidelinesOnOpen } from './Guidelines.jsx';
+import { ConsentDialog } from './ConsentForm.jsx';
 import { PublicLayout, TextField, Alert, OfflineBanner, useOnline, validators } from './shared.jsx';
 
 /** Text in the language chosen in the header (English or Kannada). */
@@ -210,20 +211,26 @@ function Section({ n, total, title, subtitle, children }) {
 function Consent({ checked, onChange, error, innerRef, attending = true }) {
   const { lang } = useLang();
   const d = DECLARATION[lang] || DECLARATION.en;
+  const [open, setOpen] = useState(false);
+  const points = attending ? d.points : NOT_ATTENDING_POINTS.map((i) => d.points[i]);
   return (
     <div className="mt-2">
       <p className="mb-2 text-sm font-semibold text-ink-800">{bi('Declaration & consent')}</p>
-      <label className={cx('flex cursor-pointer items-start gap-3 rounded-xl p-4 ring-1 transition', checked ? 'bg-success-50/60 ring-success-500/40' : error ? 'bg-danger-50/40 ring-danger-500/50' : 'bg-slate-50 ring-slate-200')}>
-        <input ref={innerRef} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-600" />
-        <span className="space-y-2 text-[13px] leading-relaxed text-ink-700">
-          <span className="block font-medium text-ink-800">{d.intro}</span>
-          <ul className="list-disc space-y-1 pl-4">
-            {(attending ? d.points : NOT_ATTENDING_POINTS.map((i) => d.points[i])).map((p) => <li key={p}>{p}</li>)}
-          </ul>
-          <span className="block text-xs text-ink-500">{d.note}</span>
+      <div className={cx('flex items-start gap-3 rounded-xl p-4 ring-1 transition', checked ? 'bg-success-50/60 ring-success-500/40' : error ? 'bg-danger-50/40 ring-danger-500/50' : 'bg-slate-50 ring-slate-200')}>
+        <input id="consent-check" ref={innerRef} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand-600" />
+        <span className="text-[13px] leading-relaxed text-ink-700">
+          <label htmlFor="consent-check" className="cursor-pointer">
+            {lang === 'kn'
+              ? 'ನಾನು HMSI ಫೌಂಡೇಶನ್ ಡೇ ಒಪ್ಪಿಗೆ ಮತ್ತು ಘೋಷಣೆ ಫಾರ್ಮ್ ಅನ್ನು ಓದಿದ್ದೇನೆ ಮತ್ತು ಒಪ್ಪುತ್ತೇನೆ.'
+              : 'I have read and agree to the HMSI Foundation Day Consent & Declaration Form.'}
+          </label>{' '}
+          <button type="button" onClick={() => setOpen(true)} className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-800">
+            {lang === 'kn' ? 'ಫಾರ್ಮ್ ಓದಿ' : 'Read form'}
+          </button>
         </span>
-      </label>
+      </div>
       <FieldError>{error}</FieldError>
+      {open && <ConsentDialog onClose={() => setOpen(false)} onAgree={() => onChange(true)} points={points} intro={d.intro} />}
     </div>
   );
 }
