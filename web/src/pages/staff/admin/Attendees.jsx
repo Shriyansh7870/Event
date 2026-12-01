@@ -510,7 +510,7 @@ function UserRow({ user, open, onToggle, onWhatsApp, onCancel, onReview, onView,
         <td className={cx(CELL, 'tabular-nums text-ink-700')}><span className="block truncate" title={user.phone}>{user.phone || muted}</span></td>
         <td className={CELL}><FamilyStack user={user} open={open} onToggle={onToggle} /></td>
         <td className={CELL}><FoodBadge food={user.foodPreference} /></td>
-        <td className={cx(CELL, 'text-ink-700')}>{user.transport?.required ? <span className="block truncate" title={`${user.transport.route} · ${user.transport.landmark}`}>{user.transport.route}</span> : user.transport ? <span className="text-ink-400">Not needed</span> : muted}</td>
+        <td className={cx(CELL, 'text-ink-700')}>{user.transport?.required ? <span className="block truncate" title={user.transport.route}>{user.transport.route}</span> : user.transport ? <span className="text-ink-400">Not needed</span> : muted}</td>
         <td className={CELL}><span className="block truncate text-ink-700" title={user.organization}>{user.organization || muted}</span></td>
         <td className={cx(CELL, 'text-ink-600 tabular-nums')} title={formatTime(user.createdAt)}><span className="block truncate">{formatDate(user.createdAt)}</span></td>
         <td className={CELL}><SourceBadge user={user} /></td>

@@ -125,9 +125,7 @@ export function validateEmployeeRegistration(body = {}, { routes = [], designati
   if (transportRequired) {
     const route = text(body.route);
     if (!route || (routes.length && !routes.includes(route))) throw new HttpError(400, 'Select a route', 'route');
-    const landmark = text(body.landmark);
-    if (landmark.length < 2 || landmark.length > 120) throw new HttpError(400, 'Enter a nearby landmark for pickup', 'landmark');
-    transport = { required: true, route, landmark };
+    transport = { required: true, route };
   }
   const notes = text(body.notes);
   if (notes.length > 300) throw new HttpError(400, 'Keep this under 300 characters', 'notes');

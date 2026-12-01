@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import {
-  Download, Printer, Share2, Check, Sun, Hourglass, WifiOff, CheckCircle2, Search, Trash2, PartyPopper, Ticket, Building2,
+  Download, Printer, Share2, Check, Sun, Hourglass, WifiOff, CheckCircle2, Search, Trash2, PartyPopper, Ticket, ShieldCheck, QrCode, XCircle, Users,
 } from 'lucide-react';
 import { Button, Card, Badge, Avatar, cx } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
-import { familyLabel } from '../../lib/family.js';
 import { EVENT } from '../../lib/event.js';
 import { useLang } from '../../lib/i18n.jsx';
 import { passStore, eventStore } from '../../lib/passStore.js';
@@ -136,12 +135,22 @@ export default function Pass() {
   const rejected = user.approval === 'rejected';
   const checkedIn = !!user.checkedIn;
   const cancelled = user.status === 'cancelled';
+  const isFamily = !!user.primaryName;
   const fileName = `${(user.code || 'qr-pass').toLowerCase()}.png`;
   const MAX_MB = 2; // downloads stay under this size
 
+  // Before approval (or after a rejection) the whole family waits together: one compact status card.
+  if (!pass.qrToken) {
+    return (
+      <PublicLayout back="/">
+        <WaitingCard pass={pass} justRegistered={justRegistered} />
+      </PublicLayout>
+    );
+  }
+
   async function makePng(type = 'image/png') {
     const qrCanvas = canvasWrapRef.current?.querySelector('canvas');
-    return renderTicketPng({ qrCanvas, user, eventName, type });
+    return renderTicketPng({ qrCanvas, user, employeeCode: pass.user.employeeCode, type });
   }
 
   async function onDownload(format = 'png') {
@@ -232,8 +241,9 @@ export default function Pass() {
         <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-6 pt-5 pb-6 text-white">
           <div aria-hidden className="absolute -right-10 -top-12 size-40 rounded-full bg-white/10" />
           <div aria-hidden className="absolute -right-2 top-10 size-20 rounded-full bg-white/5" />
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-200">{t('Entry pass')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-200">{t(isFamily ? 'Family member entry pass' : 'Associate entry pass')}</p>
           <h1 className="relative mt-1 text-xl font-extrabold leading-tight tracking-tight">{eventName}</h1>
+          <p className="relative mt-0.5 text-sm font-semibold text-white/85">HMSI - 3F • 103Ki</p>
           <div className="relative mt-3">
             {cancelled ? (
               <Badge tone="danger">{t('Cancelled')}</Badge>
@@ -282,26 +292,34 @@ export default function Pass() {
             />
           </div>
           )}
-          <p className="mt-3 text-center font-mono text-xl font-bold tracking-[0.12em] text-ink-900 select-all">{user.code}</p>
-          <p className="text-center text-xs text-ink-500">{t(qrToken ? "Show this code if the QR can't be scanned" : 'Registration number')}</p>
         </div>
 
         <div className="mx-5 border-t-2 border-dashed border-slate-200" />
 
-        <div className="flex items-center gap-4 px-5 py-5">
-          <Avatar src={user.photo} name={user.fullName} size="size-14" />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-wider text-ink-400">{t('Attendee')}</p>
-            <p className="truncate text-lg font-bold leading-tight text-ink-900">{user.fullName}</p>
-            {user.organization && (
-              <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-ink-600">
-                <Building2 className="size-3.5 shrink-0" /> {user.organization}
-              </p>
-            )}
-          </div>
+        <div className="flex items-center gap-4 px-5 pt-5 pb-4">
+          {user.photo
+            ? <img src={user.photo} alt={user.fullName} className="size-24 shrink-0 rounded-full object-cover ring-4 ring-brand-50 shadow-sm" />
+            : <Avatar name={user.fullName} size="size-24 shrink-0 text-2xl ring-4! ring-brand-50!" />}
+          <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+            <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400 self-center">{t('Emp ID')}</dt>
+            <dd className="font-mono font-bold text-ink-900">{pass.user.employeeCode || '—'}</dd>
+            <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400 self-center">{t('Name')}</dt>
+            <dd className="truncate font-bold text-ink-900">{user.fullName}</dd>
+            {isFamily && <>
+              <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400 self-center">{t('Relationship')}</dt>
+              <dd className="font-bold capitalize text-ink-900">{t(user.relation ? user.relation[0].toUpperCase() + user.relation.slice(1) : 'Family member')}</dd>
+            </>}
+          </dl>
         </div>
 
-        {user.primaryName && <p className="px-5 pb-5 text-sm font-semibold text-ink-700">{familyLabel(user)}</p>}
+        <div className="px-5 pb-5 text-center">
+          <p className="font-mono text-xl font-bold tracking-[0.12em] text-ink-900 select-all">{user.code}</p>
+          <p className="text-xs text-ink-500">{t(qrToken ? "Show this code if the QR can't be scanned" : 'Registration number')}</p>
+        </div>
+
+        <p className="mx-5 mb-5 flex items-center justify-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700">
+          <ShieldCheck className="size-4" /> {t('Safety First')} <span aria-hidden className="text-brand-300">|</span> {t('Wear Your Safety Gear')}
+        </p>
         {checkedIn && user.checkedInAt && (
           <div className="flex items-center gap-2 border-t border-slate-100 bg-success-50 px-5 py-3 text-sm text-success-600">
             <CheckCircle2 className="size-4" /> Checked in {formatDate(user.checkedInAt)}
@@ -384,5 +402,79 @@ export default function Pass() {
         )}
       </div>
     </PublicLayout>
+  );
+}
+
+/** Compact status card shown until the registration is approved: who is registered and what happens next. */
+function WaitingCard({ pass, justRegistered }) {
+  const { t } = useLang();
+  const { user } = pass;
+  const rejected = user.approval === 'rejected';
+  const members = pass.members || [];
+  const steps = [
+    { label: 'Registered', done: true },
+    { label: rejected ? 'Not approved' : 'Under review', active: !rejected, failed: rejected },
+    { label: 'QR pass ready', done: false },
+  ];
+  return (
+    <section aria-live="polite" className="overflow-hidden rounded-[1.75rem] bg-white shadow-[var(--shadow-card)] ring-1 ring-slate-900/5 animate-fade-up">
+      <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-6 py-5 text-white">
+        <div aria-hidden className="absolute -right-10 -top-12 size-36 rounded-full bg-white/10" />
+        <p className="relative text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-200">{EVENT.date} · {EVENT.venue}</p>
+        <h1 className="relative mt-1 text-xl font-extrabold leading-tight">{EVENT.name}</h1>
+      </header>
+
+      <div className="px-6 pt-5 pb-6">
+        <div className="flex items-start gap-3">
+          <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl', rejected ? 'bg-danger-50 text-danger-600' : 'bg-warn-50 text-warn-600')}>
+            {rejected ? <XCircle className="size-6" /> : <Hourglass className="size-6 animate-pulse" />}
+          </span>
+          <div className="min-w-0">
+            <p className="text-lg font-bold leading-snug text-ink-900">
+              {rejected ? t('Registration rejected') : justRegistered ? t("You're registered!") : t('Waiting for approval')}
+            </p>
+            <p className="mt-0.5 text-sm leading-relaxed text-ink-600">
+              {rejected
+                ? t('This registration was not approved. Please contact the IR department.')
+                : t('Your QR pass will appear here automatically once it is approved. You can close this page and come back later.')}
+            </p>
+          </div>
+        </div>
+
+        {/* Progress */}
+        <ol className="mt-5 grid grid-cols-3" aria-label="Registration progress">
+          {steps.map((st, i) => (
+            <li key={st.label} className="flex flex-col items-center gap-1.5 text-center">
+              <span className="flex w-full items-center">
+                <span className={cx('h-0.5 flex-1', i === 0 ? 'bg-transparent' : st.done || st.active || st.failed ? 'bg-success-500' : 'bg-slate-200')} />
+                <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ring-4 ring-white',
+                  st.done ? 'bg-success-500 text-white' : st.failed ? 'bg-danger-500 text-white' : st.active ? 'bg-warn-500 text-white' : 'bg-slate-200 text-ink-500')}>
+                  {st.done ? <Check className="size-4" /> : st.failed ? <XCircle className="size-4" /> : st.active ? <Hourglass className="size-3.5" /> : <QrCode className="size-3.5" />}
+                </span>
+                <span className={cx('h-0.5 flex-1', i === steps.length - 1 ? 'bg-transparent' : steps[i + 1].active || steps[i + 1].done ? 'bg-success-500' : 'bg-slate-200')} />
+              </span>
+              <span className={cx('text-xs font-semibold', st.active ? 'text-warn-600' : st.failed ? 'text-danger-600' : st.done ? 'text-success-600' : 'text-ink-400')}>{t(st.label)}</span>
+            </li>
+          ))}
+        </ol>
+
+        {/* Who is registered */}
+        <ul className="mt-5 divide-y divide-slate-100 rounded-2xl bg-slate-50 ring-1 ring-slate-200">
+          {[pass, ...members].map((x) => (
+            <li key={x.user.id} className="flex items-center gap-3 px-4 py-2.5">
+              <Avatar src={x.user.photo} name={x.user.fullName} size="size-9 shrink-0 text-xs" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink-900">{x.user.fullName}</p>
+                <p className="text-xs capitalize text-ink-500">{x.user.relation || (user.employeeCode ? `${t('Employee ID')} ${user.employeeCode}` : t('You'))}</p>
+              </div>
+              <span className="font-mono text-xs font-semibold tracking-wider text-ink-600">{x.user.code}</span>
+            </li>
+          ))}
+        </ul>
+        {members.length > 0 && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-500"><Users className="size-3.5" /> {t('Each person gets their own QR pass once approved.')}</p>
+        )}
+      </div>
+    </section>
   );
 }

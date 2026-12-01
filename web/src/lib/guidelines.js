@@ -2,9 +2,9 @@
 export const DEADLINE = { en: '5:20 pm, Friday, 4 Dec 2026', kn: '04.12.2026, ಸಂಜೆ 5:20' };
 
 export const CONTACTS = [
-  { name: 'Pooja H K', phone: '9980054993' },
+  { name: 'Pooja H K San', phone: '9980054993' },
   { name: 'Monisha San', phone: '9217087457' },
-  { name: 'Sourav', phone: '8958613327' },
+  { name: 'Sourav San', phone: '8958613327' },
 ];
 
 export const GUIDELINES = {

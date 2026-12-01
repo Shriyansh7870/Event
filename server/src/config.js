@@ -18,10 +18,10 @@ export const config = {
   trustProxy: (process.env.TRUST_PROXY || '').trim(),
   seedDemo: int(process.env.SEED_DEMO, 0),
   // Transport routes for the registration form's dropdown (comma-separated).
-  transportRoutes: (process.env.TRANSPORT_ROUTES || 'Majestic (Bangalore),Route 1,Route 2,Route 3,Route 4,Route 5').split(',').map((s) => s.trim()).filter(Boolean),
+  transportRoutes: (process.env.TRANSPORT_ROUTES || 'Majestic (Bangalore),Attibele,Banashankari,Bangarpet,Betamangala,Bhattarahalli,Byrkur,Chintamani,Chinthamani,Hosakote,Hoskote Nandashree,Hoskote Nisarga,Hoskote Police Station,Hosur,KGF,KGF (BEML Nagar),Kolar,Kolar New Busstop,Kolar Old Bus stop,KR Puram,Malur,Marathalli,Masthi,Mulbagal,Own,Shankar mutt,Shankar mutta,Srinivasapura,Talagunda,Vemgal,Vijayapura,Whitefield,Yelahanka').split(',').map((s) => s.trim()).filter(Boolean),
   // Registration form: designation dropdown (comma-separated) and support contacts ("Name|phone" pairs, comma-separated).
   designations: (process.env.DESIGNATIONS || 'Associate,Technician,Senior Technician,Supervisor,Engineer,Senior Engineer,Executive,Senior Executive,Assistant Manager,Manager,Senior Manager,Other').split(',').map((s) => s.trim()).filter(Boolean),
-  coordinators: (process.env.COORDINATORS || 'Pooja H K|9980054993,Monisha San|9217087457,Sourav|8958613327').split(',').map((s) => s.split('|').map((x) => x.trim())).filter(([n, p]) => n && p).map(([name, phone]) => ({ name, phone })),
+  coordinators: (process.env.COORDINATORS || 'Pooja H K San|9980054993,Monisha San|9217087457,Sourav San|8958613327').split(',').map((s) => s.split('|').map((x) => x.trim())).filter(([n, p]) => n && p).map(([name, phone]) => ({ name, phone })),
   publicAppUrl: (process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, ''),
   whatsapp: {
     token: (process.env.WHATSAPP_TOKEN || '').trim(),

@@ -1,9 +1,8 @@
-// Draws the pass as a shareable PNG ticket (event, QR, name, code, photo).
-import { familyLabel } from '../../lib/family.js';
+// Draws the pass as a shareable PNG ticket: event, venue line, pass type, QR, code, Emp ID, name, relationship, photo.
 import { loadSrc } from '../../lib/image.js';
 
 const W = 900;
-const H = 1480;
+const H = 1720;
 const C = {
   brand600: '#c92127',
   brand900: '#102642',
@@ -34,13 +33,17 @@ function fitText(ctx, text, maxWidth) {
 
 const font = (weight, size, family = 'Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif') =>
   `${weight} ${size}px ${family}`;
+const VENUE_LINE = 'HMSI - 3F • 103Ki';
+const RELATIONS = { spouse: 'Spouse', father: 'Father', mother: 'Mother', child: 'Child', wife: 'Wife', husband: 'Husband', brother: 'Brother', sister: 'Sister' };
+const relationLabel = (r) => RELATIONS[r] || (r ? r[0].toUpperCase() + r.slice(1) : 'Family member');
 const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 /**
  * @param {{ qrCanvas: HTMLCanvasElement, user: object, eventName: string }} opts
  * @returns {Promise<Blob>}
  */
-export async function renderTicketPng({ qrCanvas, user, eventName, type = 'image/png' }) {
+export async function renderTicketPng({ qrCanvas, user, eventName, employeeCode, type = 'image/png' }) {
+  const isFamily = !!user.primaryName;
   if (!qrCanvas) throw new Error('QR not ready');
   if (document.fonts?.ready) await document.fonts.ready.catch(() => {});
 
@@ -65,7 +68,7 @@ export async function renderTicketPng({ qrCanvas, user, eventName, type = 'image
   ctx.restore();
 
   // Header band
-  const headH = 220;
+  const headH = 270;
   ctx.save();
   roundRect(ctx, tx, ty, tw, th, r);
   ctx.clip();
@@ -83,20 +86,93 @@ export async function renderTicketPng({ qrCanvas, user, eventName, type = 'image
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = C.brand200;
   ctx.font = font(600, 24);
-  ctx.fillText('ENTRY PASS', tx + 56, ty + 82);
+  ctx.fillText(isFamily ? 'FAMILY MEMBER ENTRY PASS' : 'ASSOCIATE ENTRY PASS', tx + 56, ty + 82);
   ctx.fillStyle = '#ffffff';
-  ctx.font = font(800, 52);
-  ctx.fillText(fitText(ctx, eventName || 'Honda Foundation Day 2026', tw - 112), tx + 56, ty + 152);
+  ctx.font = font(800, 48);
+  ctx.fillText(fitText(ctx, eventName || 'Honda Foundation Day 2026', tw - 112), tx + 56, ty + 150);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = font(600, 30);
+  ctx.fillText(VENUE_LINE, tx + 56, ty + 205);
 
   // Perforation notches
   ctx.fillStyle = C.bg;
   ctx.beginPath(); ctx.arc(tx, ty + headH, 26, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(tx + tw, ty + headH, 26, 0, Math.PI * 2); ctx.fill();
 
-  // QR
+  // Layout, top to bottom: QR, divider, photo + details, pass code, safety strip.
   const qrSize = 620;
-  const qx = (W - qrSize) / 2;
   const qy = ty + headH + 60;
+  const dy = qy + qrSize + 50;
+  const av = 210;
+  const ay = dy + 45;
+
+  // Attendee: photo + Emp ID / Name / Relationship
+  const ax = tx + 56;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(ax + av / 2, ay + av / 2, av / 2, 0, Math.PI * 2);
+  ctx.clip();
+  let drewPhoto = false;
+  if (user.photo) {
+    try {
+      const img = await loadSrc(user.photo);
+      const s = Math.max(av / img.width, av / img.height);
+      ctx.drawImage(img, (img.width - av / s) / 2, (img.height - av / s) / 2, av / s, av / s, ax, ay, av, av);
+      drewPhoto = true;
+    } catch { /* fall back to initials */ }
+  }
+  if (!drewPhoto) {
+    ctx.fillStyle = '#fde2e2';
+    ctx.fillRect(ax, ay, av, av);
+    ctx.fillStyle = C.brand600;
+    ctx.font = font(700, 60);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const initials = (user.fullName || '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+    ctx.fillText(initials, ax + av / 2, ay + av / 2 + 2);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#fde2e2';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(ax + av / 2, ay + av / 2, av / 2 + 2, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const rows = [
+    ['EMP ID', employeeCode || user.employeeCode || '—'],
+    ['NAME', user.fullName || ''],
+    ...(isFamily ? [['RELATIONSHIP', relationLabel(user.relation)]] : []),
+  ];
+  const lx = ax + av + 36;
+  ctx.font = font(600, 22);
+  const vx = lx + Math.max(...rows.map(([label]) => ctx.measureText(label).width)) + 28;
+  const vMax = tx + tw - 56 - vx;
+  const rowGap = isFamily ? 58 : 76;
+  let ry = ay + av / 2 - ((rows.length - 1) * rowGap) / 2 + 12; // vertically centred on the photo
+  for (const [label, value] of rows) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = font(600, 22);
+    ctx.fillText(label, lx, ry);
+    ctx.fillStyle = C.ink900;
+    let size = label === 'EMP ID' ? 38 : 36;
+    const fam = label === 'EMP ID' ? mono : undefined;
+    ctx.font = font(700, size, fam);
+    while (size > 26 && ctx.measureText(value).width > vMax) ctx.font = font(700, (size -= 2), fam); // long names shrink first
+    ctx.fillText(fitText(ctx, value, vMax), vx, ry);
+    ry += rowGap;
+  }
+
+  // Dashed divider
+  ctx.strokeStyle = C.slate200;
+  ctx.lineWidth = 4;
+  ctx.setLineDash([16, 12]);
+  ctx.beginPath(); ctx.moveTo(tx + 56, dy); ctx.lineTo(tx + tw - 56, dy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // QR
+  const qx = (W - qrSize) / 2;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(qx - 30, qy - 30, qrSize + 60, qrSize + 60); // quiet zone
   ctx.imageSmoothingEnabled = false;
@@ -107,70 +183,27 @@ export async function renderTicketPng({ qrCanvas, user, eventName, type = 'image
   ctx.textAlign = 'center';
   ctx.fillStyle = C.ink900;
   ctx.font = font(700, 54, mono);
-  ctx.fillText(user.code || '', W / 2, qy + qrSize + 100);
+  ctx.fillText(user.code || '', W / 2, ay + av + 95);
   ctx.fillStyle = C.ink500;
   ctx.font = font(500, 24);
-  ctx.fillText('Show this code if the QR can’t be scanned', W / 2, qy + qrSize + 145);
+  ctx.fillText('Show this code if the QR can’t be scanned', W / 2, ay + av + 140);
   ctx.textAlign = 'left';
 
-  // Dashed divider
-  const dy = qy + qrSize + 195;
-  ctx.strokeStyle = C.slate200;
-  ctx.lineWidth = 4;
-  ctx.setLineDash([16, 12]);
-  ctx.beginPath(); ctx.moveTo(tx + 56, dy); ctx.lineTo(tx + tw - 56, dy); ctx.stroke();
-  ctx.setLineDash([]);
 
-  // Attendee row
-  const ay = dy + 50;
-  const av = 120;
-  const ax = tx + 56;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(ax + av / 2, ay + av / 2, av / 2, 0, Math.PI * 2);
-  ctx.clip();
-  let drewPhoto = false;
-  if (user.photo) {
-    try {
-      const img = await loadSrc(user.photo);
-      ctx.drawImage(img, ax, ay, av, av);
-      drewPhoto = true;
-    } catch { /* fall back to initials */ }
-  }
-  if (!drewPhoto) {
-    ctx.fillStyle = '#e0e7ff';
-    ctx.fillRect(ax, ay, av, av);
-    ctx.fillStyle = '#4338ca';
-    ctx.font = font(700, 46);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const initials = (user.fullName || '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
-    ctx.fillText(initials, ax + av / 2, ay + av / 2 + 2);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-  }
-  ctx.restore();
-
-  const nx = ax + av + 32;
-  const nMax = tx + tw - 56 - nx;
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = font(600, 22);
-  ctx.fillText('ATTENDEE', nx, ay + 34);
-  ctx.fillStyle = C.ink900;
-  ctx.font = font(700, 44);
-  ctx.fillText(fitText(ctx, user.fullName || '', nMax), nx, ay + 84);
-  if (user.organization) {
-    ctx.fillStyle = C.ink500;
-    ctx.font = font(500, 28);
-    ctx.fillText(fitText(ctx, user.organization, nMax), nx, ay + 122);
-  }
-
+  // Footer: safety reminder + service provider
+  const fy = ty + th - 120;
+  ctx.fillStyle = '#fef2f2';
+  roundRect(ctx, tx + 40, fy - 44, tw - 80, 68, 20);
+  ctx.fill();
+  ctx.fillStyle = C.brand600;
+  ctx.font = font(700, 28);
+  ctx.textAlign = 'center';
+  ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, fy);
   ctx.fillStyle = C.ink500;
-  ctx.font = font(600, 22);
-  const familyText = familyLabel(user) || (user.employeeCode ? `Employee ID ${user.employeeCode}` : '');
-  ctx.fillText(fitText(ctx, familyText, tw - 112), tx + 56, ty + th - 85);
   ctx.font = font(500, 20);
-  ctx.fillText('Service provider: TechfluenceX', tx + 56, ty + th - 45);
+  ctx.fillText('Service provider: TechfluenceX', W / 2, ty + th - 36);
+  ctx.textAlign = 'left';
+
   return new Promise((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Export failed'))), type, 0.9);
   });

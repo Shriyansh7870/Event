@@ -60,7 +60,7 @@ test('associate form: not attending list, family details and transport', async (
         { relation: 'spouse', name: 'Meera K', age: 34, food: 'veg', photo: PHOTO },
         { relation: 'child', name: 'Anu K', age: 6, gender: 'female', food: 'nonveg', photo: PHOTO },
       ],
-      transportRequired: 'yes', route: 'North', landmark: 'Near metro', notes: 'Peanut allergy',
+      transportRequired: 'yes', route: 'North', notes: 'Peanut allergy',
     };
     // Validation: child gender, unknown route, photo required.
     assert.equal((await req('/register', { ...full, family: [{ ...full.family[1], gender: '' }] })).status, 400);
@@ -93,7 +93,7 @@ test('associate form: not attending list, family details and transport', async (
     const found = (await req('/admin/users?search=100100', null, true)).body.items;
     assert.ok(found.some((u) => u.employeeCode === '100100'));
     const detail = (await req(`/admin/users/${yes.body.user.id}`, null, true)).body;
-    assert.deepEqual(detail.user.transport, { required: true, route: 'North', landmark: 'Near metro' });
+    assert.deepEqual(detail.user.transport, { required: true, route: 'North' });
     const kid = detail.family.find((m) => m.relation === 'child');
     assert.deepEqual([kid.age, kid.gender, kid.foodPreference, !!kid.photo], [6, 'female', 'nonveg', true]);
     assert.equal(detail.user.kids[0].photo, undefined); // member photos are not repeated in lists

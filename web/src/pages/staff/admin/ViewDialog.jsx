@@ -145,7 +145,7 @@ export default function ViewDialog({ user: row, call, onClose }) {
           )}
           {!u.primaryId && u.transport && (
             <Row label="Transport">
-              {u.transport.required ? <>Required · <strong>{u.transport.route}</strong><span className="block text-ink-500">Landmark: {u.transport.landmark}</span></> : 'Not required'}
+              {u.transport.required ? <>Required · <strong>{u.transport.route}</strong>{u.transport.landmark && <span className="block text-ink-500">Landmark: {u.transport.landmark}</span>}</> : 'Not required'}
             </Row>
           )}
           {!u.primaryId && <Row label="Accessibility / allergies">{u.notes || null}</Row>}

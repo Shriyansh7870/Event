@@ -32,7 +32,9 @@ router.get('/users/:id/whatsapp', async (req, res) => {
   const user = await activeUser(req.params.id);
   const phone = await contactPhone(user);
   const familyId = user.primaryId || user._id;
-  const family = await User.find({ status: 'active', $or: [{ _id: familyId }, { primaryId: familyId }] }, { fullName: 1, memberKey: 1 }).sort({ memberKey: 1 }).lean();
+  const family = await User.find({ status: 'active', $or: [{ _id: familyId }, { primaryId: familyId }] }, { fullName: 1, memberKey: 1, employeeCode: 1 }).sort({ memberKey: 1 }).lean();
+  // The pass card shows the associate's Employee ID on family members' passes too.
+  const employeeCode = user.employeeCode || family.find((u) => String(u._id) === String(familyId))?.employeeCode || null;
   res.json({
     phone,
     family: family.map((u) => ({ id: String(u._id), fullName: u.fullName })),
@@ -41,7 +43,7 @@ router.get('/users/:id/whatsapp', async (req, res) => {
     guests: guestSummary(user),
     eventName: config.eventName,
     appUrl: config.publicAppUrl,
-    user: toPublicUser(user),
+    user: { ...toPublicUser(user), employeeCode },
     qrToken: await signPass(user),
   });
 });

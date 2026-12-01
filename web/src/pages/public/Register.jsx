@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Bus, Camera, CheckCircle2, Hash, ImagePlus, Leaf, Lock, MapPin, Phone, Plus,
+  AlertCircle, ArrowLeft, ArrowRight, Bus, Camera, CheckCircle2, Hash, ImagePlus, Leaf, Lock, Phone, Plus,
   Trash2, User, Users, Drumstick, HeartHandshake, Headset, ScrollText, BadgeCheck, ShieldCheck,
 } from 'lucide-react';
 import { Button, Card, Spinner, cx } from '../../components/ui.jsx';
@@ -23,8 +23,33 @@ function Bi({ en }) {
 }
 const bi = (en) => <Bi en={en} />;
 
-const DECLARATION_EN = `I hereby declare that the information provided above is true and correct to the best of my knowledge. I consent to Honda Motorcycle & Scooter India (HMSI) and its event partners collecting and using these details and photographs for registration, identification, entry, transport and meal arrangements for ${'Honda Foundation Day 2026'}.`;
-const DECLARATION_KN = 'ಮೇಲೆ ನೀಡಿರುವ ಮಾಹಿತಿ ನನ್ನ ತಿಳುವಳಿಕೆಯ ಮಟ್ಟಿಗೆ ಸತ್ಯ ಮತ್ತು ಸರಿಯಾಗಿದೆ ಎಂದು ನಾನು ಘೋಷಿಸುತ್ತೇನೆ. ಹೋಂಡಾ ಫೌಂಡೇಶನ್ ಡೇ 2026 ರ ನೋಂದಣಿ, ಗುರುತಿಸುವಿಕೆ, ಪ್ರವೇಶ, ಸಾರಿಗೆ ಮತ್ತು ಊಟದ ವ್ಯವಸ್ಥೆಗಾಗಿ ಈ ವಿವರಗಳು ಮತ್ತು ಭಾವಚಿತ್ರಗಳನ್ನು ಹೋಂಡಾ ಮೋಟಾರ್‌ಸೈಕಲ್ ಮತ್ತು ಸ್ಕೂಟರ್ ಇಂಡಿಯಾ (HMSI) ಮತ್ತು ಅದರ ಕಾರ್ಯಕ್ರಮ ಪಾಲುದಾರರು ಸಂಗ್ರಹಿಸಲು ಮತ್ತು ಬಳಸಲು ನಾನು ಒಪ್ಪಿಗೆ ನೀಡುತ್ತೇನೆ.';
+// Declaration the associate accepts before submitting (based on the nomination guidelines).
+// Associates answering "No" only confirm the points that apply to them (details, changes, consent).
+const NOT_ATTENDING_POINTS = [1, 2, 4];
+const DECLARATION = {
+  en: {
+    intro: 'I have read the nomination guidelines for Foundation Day - 2026 and I confirm that:',
+    points: [
+      'I will come with at most 5 dependents (Spouse, Child-1, Child-2, Father & Mother). No nomination is needed for a child up to 2 years.',
+      'The details I have filled in are true and correct. I understand they will be verified with medical insurance data and company records.',
+      'Once submitted, any change must be requested through the IR department.',
+      'My pick-up point will be my existing route, or the additional route from Majestic, Bangalore.',
+      'I consent to HMSI using these details and photographs for registration, identification, entry, transport and meals for this event.',
+    ],
+    note: 'This form does not collect your details automatically; only what you enter is saved.',
+  },
+  kn: {
+    intro: 'ಫೌಂಡೇಶನ್ ಡೇ - 2026 ರ ನಾಮನಿರ್ದೇಶನ ಮಾರ್ಗಸೂಚಿಗಳನ್ನು ನಾನು ಓದಿದ್ದೇನೆ ಮತ್ತು ಈ ಕೆಳಗಿನವುಗಳನ್ನು ದೃಢೀಕರಿಸುತ್ತೇನೆ:',
+    points: [
+      'ನಾನು ಗರಿಷ್ಠ 5 ಅವಲಂಬಿತರೊಂದಿಗೆ (ಸಂಗಾತಿ, ಮಗು-1, ಮಗು-2, ತಂದೆ ಮತ್ತು ತಾಯಿ) ಮಾತ್ರ ಬರುತ್ತೇನೆ. 2 ವರ್ಷದೊಳಗಿನ ಮಗುವಿಗೆ ನಾಮ ನಿರ್ದೇಶನ ಅಗತ್ಯವಿಲ್ಲ.',
+      'ನಾನು ಭರ್ತಿ ಮಾಡಿದ ವಿವರಗಳು ಸತ್ಯ ಮತ್ತು ಸರಿಯಾಗಿವೆ. ಅವುಗಳನ್ನು ವೈದ್ಯಕೀಯ ವಿಮೆ ಡೇಟಾ ಮತ್ತು ಕಂಪನಿ ದಾಖಲೆಗಳೊಂದಿಗೆ ಪರಿಶೀಲಿಸಲಾಗುವುದು ಎಂದು ನನಗೆ ತಿಳಿದಿದೆ.',
+      'ಒಮ್ಮೆ ಸಲ್ಲಿಸಿದ ನಂತರ, ಯಾವುದೇ ಬದಲಾವಣೆಗಾಗಿ IR ವಿಭಾಗವನ್ನು ಸಂಪರ್ಕಿಸಬೇಕು.',
+      'ನನ್ನ ಪಿಕ್ ಅಪ್ ಪಾಯಿಂಟ್ ನನ್ನ ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಮಾರ್ಗ ಅಥವಾ ಬೆಂಗಳೂರಿನ ಮೆಜಸ್ಟಿಕ್ ನಿಂದ ಹೆಚ್ಚುವರಿ ಮಾರ್ಗವಾಗಿರುತ್ತದೆ.',
+      'ಈ ಕಾರ್ಯಕ್ರಮದ ನೋಂದಣಿ, ಗುರುತಿಸುವಿಕೆ, ಪ್ರವೇಶ, ಸಾರಿಗೆ ಮತ್ತು ಊಟಕ್ಕಾಗಿ ಈ ವಿವರಗಳು ಮತ್ತು ಭಾವಚಿತ್ರಗಳನ್ನು HMSI ಬಳಸಲು ನಾನು ಒಪ್ಪಿಗೆ ನೀಡುತ್ತೇನೆ.',
+    ],
+    note: 'ಈ ಫಾರ್ಮ್ ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸಂಗ್ರಹಿಸುವುದಿಲ್ಲ; ನೀವು ನಮೂದಿಸಿದ ವಿವರಗಳನ್ನು ಮಾತ್ರ ಉಳಿಸಲಾಗುತ್ತದೆ.',
+  },
+};
 
 const MAX_FAMILY = 5;
 const MAX_PHOTO_MB = 5;
@@ -182,15 +207,20 @@ function Section({ n, total, title, subtitle, children }) {
 }
 
 /** Mandatory declaration & consent, at the end of the form. */
-function Consent({ checked, onChange, error, innerRef }) {
+function Consent({ checked, onChange, error, innerRef, attending = true }) {
   const { lang } = useLang();
+  const d = DECLARATION[lang] || DECLARATION.en;
   return (
     <div className="mt-2">
       <p className="mb-2 text-sm font-semibold text-ink-800">{bi('Declaration & consent')}</p>
       <label className={cx('flex cursor-pointer items-start gap-3 rounded-xl p-4 ring-1 transition', checked ? 'bg-success-50/60 ring-success-500/40' : error ? 'bg-danger-50/40 ring-danger-500/50' : 'bg-slate-50 ring-slate-200')}>
         <input ref={innerRef} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-brand-600" />
         <span className="space-y-2 text-[13px] leading-relaxed text-ink-700">
-          <span className="block">{lang === 'kn' ? DECLARATION_KN : DECLARATION_EN}</span>
+          <span className="block font-medium text-ink-800">{d.intro}</span>
+          <ul className="list-disc space-y-1 pl-4">
+            {(attending ? d.points : NOT_ATTENDING_POINTS.map((i) => d.points[i])).map((p) => <li key={p}>{p}</li>)}
+          </ul>
+          <span className="block text-xs text-ink-500">{d.note}</span>
         </span>
       </label>
       <FieldError>{error}</FieldError>
@@ -291,19 +321,18 @@ function validate(v) {
   if (!v.transportRequired) e.transportRequired = 'Please choose Yes or No.';
   if (v.transportRequired === 'yes') {
     if (!v.route) e.route = 'Choose your route.';
-    if (v.landmark.trim().length < 2) e.landmark = 'Enter a nearby landmark for pickup.';
   }
   return e;
 }
 
 // Order in which fields appear on the page (for focusing the first error).
-const ORDER = ['employeeCode', 'designation', 'fullName', 'phone', 'attending', 'consent1', 'foodPreference', 'photo', 'withFamily', 'family', 'transportRequired', 'route', 'landmark', 'consent'];
+const ORDER = ['employeeCode', 'designation', 'fullName', 'phone', 'attending', 'consent1', 'foodPreference', 'photo', 'withFamily', 'family', 'transportRequired', 'route', 'consent'];
 
 // Which fields belong to which step of the wizard.
 const STEP_FIELDS = {
   1: ['employeeCode', 'designation', 'fullName', 'phone', 'attending', 'consent1'],
   2: ['foodPreference', 'photo'],
-  3: ['transportRequired', 'route', 'landmark'],
+  3: ['transportRequired', 'route'],
   4: ['withFamily', 'family', 'consent'],
 };
 const stepOf = (key) => Number(Object.keys(STEP_FIELDS).find((n) => STEP_FIELDS[n].includes(key.split('.')[0])) || 1);
@@ -311,7 +340,7 @@ const errorsFor = (errs, stepSet) => Object.fromEntries(Object.entries(errs).fil
 
 const initial = {
   employeeCode: '', designation: '', idTaken: false, idNotFound: false, verified: false, consent: false, fullName: '', phone: '', attending: '', foodPreference: '', photo: null,
-  withFamily: '', family: [], transportRequired: '', route: '', landmark: '',
+  withFamily: '', family: [], transportRequired: '', route: '',
 };
 
 // ---------- page ----------
@@ -445,7 +474,7 @@ export default function Register() {
         withFamily: v.withFamily,
         family: v.withFamily === 'yes' ? v.family.map(({ relation, name, age, gender, food, photo }) => ({ relation, name: name.trim(), age: Number(age), ...(gender ? { gender } : {}), food, photo })) : [],
         transportRequired: v.transportRequired,
-        ...(v.transportRequired === 'yes' ? { route: v.route, landmark: v.landmark.trim() } : {}),
+        ...(v.transportRequired === 'yes' ? { route: v.route } : {}),
       };
       const res = await api('/register', { method: 'POST', body });
       if (res.notAttending) { setDeclined(res.fullName); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -479,7 +508,6 @@ export default function Register() {
           <h1 className="mt-4 text-2xl font-extrabold text-ink-900">{t('Thank you')}, {declined}</h1>
           <p className="mt-2 text-ink-600">{lang === 'kn' ? 'ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ದಾಖಲಾಗಿದೆ: ಹಾಜರಾಗುತ್ತಿಲ್ಲ.' : <>Your response has been recorded: <strong>not attending</strong>. We'll miss you!</>}</p>
           <p className="mt-4 text-sm text-ink-500">{lang === 'kn' ? 'ಯೋಜನೆ ಬದಲಾಯಿತೇ? ಫಾರ್ಮ್ ಮತ್ತೆ ಭರ್ತಿ ಮಾಡಿ “ಹೌದು” ಆಯ್ಕೆಮಾಡಿ.' : 'Plans changed? Fill in the form again and choose “Yes”.'}</p>
-          <Coordinators list={options.coordinators} light className="mt-5 text-left" />
           <Button className="mt-6" variant="secondary" onClick={() => { setDeclined(null); setV(initial); setStep(1); setTried(new Set()); setErrors({}); }}>{t('Back to the form')}</Button>
         </Card>
       </PublicLayout>
@@ -494,7 +522,7 @@ export default function Register() {
   const steps = [
     { n: 1, label: 'Your details', done: !has('employeeCode', 'designation', 'fullName', 'phone', 'attending') },
     { n: 2, label: 'About you', done: yes && !has('foodPreference', 'photo') },
-    { n: 3, label: 'Transport', done: yes && !has('transportRequired', 'route', 'landmark') },
+    { n: 3, label: 'Transport', done: yes && !has('transportRequired', 'route') },
     { n: 4, label: 'Family', done: yes && !has('withFamily', 'family', 'consent') },
   ].map((st) => ({ ...st, off: st.n > 1 && !yes, skipped: st.n > 1 && v.attending === 'no' }));
   // A step can be opened from the list once every step before it is complete.
@@ -531,7 +559,6 @@ export default function Register() {
               ))}
             </ol>
 
-            <Coordinators list={options.coordinators} className="mt-8" />
             <p className="mt-6 hidden text-sm text-white/70 lg:block">
               {t('Already registered?')} <Link to="/find-pass" className="font-semibold text-amber-200 hover:underline underline-offset-2">{t('Find my pass')}</Link>
             </p>
@@ -581,7 +608,7 @@ export default function Register() {
               {v.verified && !v.attending && (
                 <p className="text-sm text-ink-500">{t('Choose Yes to add your food preference, photo, transport and family. Choose No to just record your response.')}</p>
               )}
-              {v.verified && v.attending === 'no' && <Consent checked={v.consent} onChange={(consent) => set({ consent })} error={errors.consent1} innerRef={ref('consent1')} />}
+              {v.verified && v.attending === 'no' && <Consent checked={v.consent} onChange={(consent) => set({ consent })} error={errors.consent1} innerRef={ref('consent1')} attending={false} />}
               {v.verified && v.attending === 'no' && (
                 <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm text-ink-600">
                   <HeartHandshake className="mt-0.5 size-5 shrink-0 text-brand-600" />
@@ -602,17 +629,13 @@ export default function Register() {
                 </Section>}
 
                 {step === 3 && <Section n={3} total={4} title="Transport">
-                  <div className="grid gap-x-5 gap-y-5 md:grid-cols-3 md:items-start">
+                  <div className="grid gap-y-5">
                     <Choice label="Transport required?" name="transport" value={v.transportRequired} options={YES_NO} innerRef={ref('transportRequired')}
                       onChange={(x) => set({ transportRequired: x })} error={errors.transportRequired} />
                     {v.transportRequired === 'yes' && (
-                      <>
                         <Select label="Route name" icon={Bus} value={v.route} innerRef={ref('route')} error={errors.route}
                           placeholder={routes === null ? 'Loading…' : 'Select route'} options={(routes || []).map((r) => ({ id: r, label: r }))}
                           onChange={(route) => set({ route })} />
-                        <TextField label={bi('Nearby landmark')} icon={MapPin} ref={ref('landmark')} value={v.landmark} maxLength={120} placeholder="For pickup"
-                          onChange={(e) => set({ landmark: e.target.value })} error={errors.landmark} />
-                      </>
                     )}
                   </div>
                 </Section>}
