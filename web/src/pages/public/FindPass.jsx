@@ -22,7 +22,8 @@ export default function FindPass() {
   const refs = { fullName: useRef(null), phone: useRef(null) };
 
   function onChange(e) {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    const value = name === 'phone' ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value;
     setValues((s) => ({ ...s, [name]: value }));
     if (result === 'notfound') setResult(null);
     if (touched[name]) setErrors((s) => ({ ...s, [name]: validators[name](value) }));
@@ -90,9 +91,10 @@ export default function FindPass() {
             ref={refs.phone}
             icon={Phone}
             type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="98765 43210"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            maxLength={10}
+            placeholder="9876543210"
             enterKeyHint="search"
             value={values.phone}
             onChange={onChange}

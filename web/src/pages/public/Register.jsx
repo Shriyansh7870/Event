@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle, ArrowLeft, ArrowRight, Bus, Camera, CheckCircle2, Hash, ImagePlus, Leaf, Lock, Phone, Plus,
-  Trash2, User, Users, Drumstick, HeartHandshake, Headset, ScrollText, BadgeCheck, ShieldCheck,
+  Trash2, User, Users, Drumstick, HeartHandshake, Headset, ScrollText, BadgeCheck, ShieldCheck, X, ZoomIn,
 } from 'lucide-react';
 import { Button, Card, Spinner, cx } from '../../components/ui.jsx';
 import { api, ApiError } from '../../lib/api.js';
@@ -140,6 +140,7 @@ function PhotoField({ label, value, onChange, error, compact = false, selfie = f
   const galleryRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [viewing, setViewing] = useState(false);
 
   async function handleFile(e) {
     const file = e.target.files?.[0];
@@ -165,7 +166,12 @@ function PhotoField({ label, value, onChange, error, compact = false, selfie = f
       <div className={cx('flex items-center gap-4 rounded-2xl p-3 ring-1', shown ? 'bg-danger-50/40 ring-danger-500/40' : 'bg-slate-50 ring-slate-200')}>
         <div className="relative shrink-0">
           {value ? (
-            <img src={value} alt={`${label} preview`} className={cx(size, 'rounded-2xl object-cover ring-2 ring-white shadow-sm animate-pop')} />
+            <button type="button" onClick={() => setViewing(true)} aria-label="View photo" className="group relative block cursor-zoom-in rounded-2xl">
+              <img src={value} alt={`${label} preview`} className={cx(size, 'rounded-2xl object-cover ring-2 ring-white shadow-sm animate-pop')} />
+              <span className="absolute inset-0 grid place-items-center rounded-2xl bg-slate-900/40 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
+                <ZoomIn className="size-6" />
+              </span>
+            </button>
           ) : (
             <div className={cx(size, 'grid place-items-center rounded-2xl border-2 border-dashed border-slate-300 bg-white text-ink-300')}>
               {busy ? <Spinner /> : <User className={compact ? 'size-7' : 'size-10'} />}
@@ -187,7 +193,21 @@ function PhotoField({ label, value, onChange, error, compact = false, selfie = f
         <input ref={galleryRef} type="file" accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif" onChange={handleFile} className="sr-only" tabIndex={-1} aria-hidden />
       </div>
       <FieldError>{shown}</FieldError>
+      {viewing && value && <PhotoViewer src={value} label={label} onClose={() => setViewing(false)} />}
     </div>
+  );
+}
+
+/** Full-size view of a chosen photo (tap/click the thumbnail). */
+function PhotoViewer({ src, label, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }} aria-label={label}
+      className="m-auto rounded-2xl bg-white p-2 shadow-xl backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm">
+      <button type="button" onClick={() => ref.current?.close()} aria-label="Close" className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/90 text-ink-700 shadow hover:bg-white"><X className="size-5" /></button>
+      <img src={src} alt={label} className="block max-h-[80dvh] w-[min(24rem,calc(100vw-3rem))] rounded-xl object-contain" />
+    </dialog>
   );
 }
 
@@ -302,8 +322,9 @@ function validate(v) {
   if (v.attending === 'no' && !v.consent) e.consent1 = 'Please accept the declaration to continue.';
   const nameErr = validators.fullName(v.fullName);
   if (nameErr) e.fullName = nameErr.replace('your full name', 'your name');
-  const phoneErr = validators.phone(v.phone);
-  if (phoneErr) e.phone = phoneErr.replace('mobile number', 'WhatsApp number');
+  const phone = v.phone.trim();
+  if (!phone) e.phone = 'Please enter your WhatsApp number.';
+  else if (!/^\d{10}$/.test(phone)) e.phone = 'WhatsApp number must be exactly 10 digits.';
   if (!v.attending) e.attending = 'Please choose Yes or No.';
   if (v.attending !== 'yes') return e;
   if (!v.consent) e.consent = 'Please accept the declaration to continue.';
@@ -606,8 +627,8 @@ export default function Register() {
               </div>
               {v.verified && (
               <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">
-                <TextField label={bi('WhatsApp mobile number')} icon={Phone} ref={ref('phone')} value={v.phone} type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210"
-                  hint="Your QR pass will be shared here." onChange={(e) => set({ phone: e.target.value })} error={errors.phone} />
+                <TextField label={bi('WhatsApp mobile number')} icon={Phone} ref={ref('phone')} value={v.phone} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="9876543210"
+                  hint="10-digit number. Your QR pass will be shared here." onChange={(e) => set({ phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} error={errors.phone} />
                 <Choice label="Are you willing to attend Foundation Day?" name="attending" value={v.attending} options={YES_NO} innerRef={ref('attending')}
                   onChange={(x) => set({ attending: x })} error={errors.attending} />
               </div>

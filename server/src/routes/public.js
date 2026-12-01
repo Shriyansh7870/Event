@@ -89,7 +89,8 @@ router.post('/pass/lookup', lookupLimiter, async (req, res) => {
   if (!email && (fullName.length < 2 || fullName.length > 80)) throw new HttpError(400, 'Full name is required', 'fullName');
   if (!phone) throw new HttpError(400, 'Phone is required', 'phone');
 
-  const user = await User.findOne({ phone, ...(email ? { email } : { fullName: { $regex: `^${fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }) }).lean();
+  const phones = phone.length === 10 ? [phone, `91${phone}`, `0${phone}`] : [phone]; // older registrations may have a prefix
+  const user = await User.findOne({ phone: { $in: phones }, ...(email ? { email } : { fullName: { $regex: `^${fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }) }).lean();
   if (!user) throw new HttpError(404, 'No pass found for those details');
   const [first, qrToken] = await Promise.all([firstCheckinFor(user._id), issuePass(user)]);
   res.json({ user: toPublicUser(user, first), qrToken, members: await familyPasses(user._id) });

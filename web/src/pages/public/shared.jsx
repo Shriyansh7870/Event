@@ -277,10 +277,7 @@ export const validators = {
   phone(v) {
     const s = v.trim();
     if (!s) return 'Please enter your mobile number.';
-    if (/[^\d\s()+-]/.test(s)) return 'Use digits only (spaces, + and - are fine).';
-    const digits = s.replace(/\D/g, '');
-    if (digits.length < 10) return 'Mobile number should have at least 10 digits.';
-    if (digits.length > 15) return 'That number has too many digits.';
+    if (!/^\d{10}$/.test(s)) return 'Mobile number must be exactly 10 digits.';
     return '';
   },
   email(v) {

@@ -84,7 +84,7 @@ export function validateEmployeeRegistration(body = {}, { routes = [], designati
   const fullName = text(body.fullName);
   if (fullName.length < 2 || fullName.length > 80) throw new HttpError(400, 'Name must be 2–80 characters', 'fullName');
   const phone = normalizePhone(body.phone);
-  if (phone.length < 10 || phone.length > 15) throw new HttpError(400, 'Enter a valid WhatsApp number (10–15 digits)', 'phone');
+  if (phone.length !== 10) throw new HttpError(400, 'WhatsApp number must be exactly 10 digits', 'phone');
   const attending = yesNo(body.attending, 'attending', 'Are you willing to attend?');
   if (body.consent !== true) throw new HttpError(400, 'Please accept the declaration and consent', 'consent');
   const consentAt = new Date();

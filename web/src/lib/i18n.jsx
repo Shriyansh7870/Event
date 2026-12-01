@@ -58,6 +58,7 @@ export const KN = {
   'Please enter your full name.': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು ನಮೂದಿಸಿ.',
   'Please enter your mobile number.': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.',
   'Mobile number should have at least 10 digits.': 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಲ್ಲಿ ಕನಿಷ್ಠ 10 ಅಂಕೆಗಳಿರಬೇಕು.',
+  'Mobile number must be exactly 10 digits.': 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಿಖರವಾಗಿ 10 ಅಂಕೆಗಳಾಗಿರಬೇಕು.',
   'That name looks too short.': 'ಹೆಸರು ತುಂಬಾ ಚಿಕ್ಕದಾಗಿದೆ.',
 
   // registration form
@@ -69,6 +70,7 @@ export const KN = {
   'As per company records': 'ಕಂಪನಿ ದಾಖಲೆಗಳಂತೆ',
   'WhatsApp mobile number': 'ವಾಟ್ಸಾಪ್ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ',
   'Your QR pass will be shared here.': 'ನಿಮ್ಮ QR ಪಾಸ್ ಈ ಸಂಖ್ಯೆಗೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.',
+  '10-digit number. Your QR pass will be shared here.': '10 ಅಂಕೆಗಳ ಸಂಖ್ಯೆ. ನಿಮ್ಮ QR ಪಾಸ್ ಈ ಸಂಖ್ಯೆಗೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.',
   'Are you willing to attend Foundation Day?': 'ನೀವು ಫೌಂಡೇಶನ್ ಡೇಗೆ ಹಾಜರಾಗುವಿರಾ?',
   'Numbers only, as on your ID card': 'ನಿಮ್ಮ ಐಡಿ ಕಾರ್ಡ್‌ನಲ್ಲಿರುವಂತೆ ಅಂಕೆಗಳು ಮಾತ್ರ',
   'Please enter your Employee ID.': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಉದ್ಯೋಗಿ ಐಡಿ ನಮೂದಿಸಿ.',
@@ -168,6 +170,7 @@ export const KN = {
   'Please enter your name.': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರು ನಮೂದಿಸಿ.',
   'Please enter your WhatsApp number.': 'ದಯವಿಟ್ಟು ನಿಮ್ಮ ವಾಟ್ಸಾಪ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.',
   'WhatsApp number should have at least 10 digits.': 'ವಾಟ್ಸಾಪ್ ಸಂಖ್ಯೆಯಲ್ಲಿ ಕನಿಷ್ಠ 10 ಅಂಕೆಗಳಿರಬೇಕು.',
+  'WhatsApp number must be exactly 10 digits.': 'ವಾಟ್ಸಾಪ್ ಸಂಖ್ಯೆ ನಿಖರವಾಗಿ 10 ಅಂಕೆಗಳಾಗಿರಬೇಕು.',
   'Please choose Yes or No.': 'ದಯವಿಟ್ಟು ಹೌದು ಅಥವಾ ಇಲ್ಲ ಆಯ್ಕೆಮಾಡಿ.',
   'Choose your food preference.': 'ನಿಮ್ಮ ಆಹಾರದ ಆದ್ಯತೆ ಆಯ್ಕೆಮಾಡಿ.',
   'Add a close-up photo for your event ID card.': 'ಗುರುತಿನ ಚೀಟಿಗಾಗಿ ಸ್ಪಷ್ಟ ಭಾವಚಿತ್ರ ಸೇರಿಸಿ.',
