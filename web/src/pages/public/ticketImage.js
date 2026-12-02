@@ -97,15 +97,15 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.restore();
 
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = C.brand200;
-  ctx.font = font(700, 30);
-  ctx.fillText(EVENT.tag, tx + 56, ty + 82);
   ctx.fillStyle = '#ffffff';
   ctx.font = font(800, 48);
-  ctx.fillText(fitText(ctx, EVENT.passTitle, tw - 112), tx + 56, ty + 150);
+  ctx.fillText(fitText(ctx, EVENT.passTitle, tw - 112), tx + 56, ty + 95);
+  ctx.fillStyle = C.brand200;
+  ctx.font = font(600, 30);
+  ctx.fillText(EVENT.passDate, tx + 56, ty + 150);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font = font(600, 24);
-  ctx.fillText(isFamily ? 'FAMILY MEMBER ENTRY PASS' : 'ASSOCIATE ENTRY PASS', tx + 56, ty + 205);
+  ctx.fillText('ENTRY PASS', tx + 56, ty + 205);
 
   // Perforation notches
   ctx.fillStyle = C.bg;

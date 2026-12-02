@@ -229,9 +229,9 @@ export default function Pass() {
         <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-6 pt-5 pb-6 text-white">
           <div aria-hidden className="absolute -right-10 -top-12 size-40 rounded-full bg-white/10" />
           <div aria-hidden className="absolute -right-2 top-10 size-20 rounded-full bg-white/5" />
-          <p className="relative text-sm font-bold tracking-wide text-brand-100">{EVENT.tag}</p>
-          <h1 className="relative mt-1 text-xl font-extrabold leading-tight tracking-tight">{EVENT.passTitle}</h1>
-          <p className="relative mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">{t(isFamily ? 'Family member entry pass' : 'Associate entry pass')}</p>
+          <h1 className="relative text-xl font-extrabold leading-tight tracking-tight">{EVENT.passTitle}</h1>
+          <p className="relative mt-1 text-sm font-semibold text-brand-100">{EVENT.passDate}</p>
+          <p className="relative mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">{t('Entry pass')}</p>
           <div className="relative mt-3">
             {cancelled ? (
               <Badge tone="danger">{t('Cancelled')}</Badge>
@@ -408,7 +408,7 @@ function WaitingCard({ pass, justRegistered }) {
     <section aria-live="polite" className="overflow-hidden rounded-[1.75rem] bg-white shadow-[var(--shadow-card)] ring-1 ring-slate-900/5 animate-fade-up">
       <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-6 py-5 text-white">
         <div aria-hidden className="absolute -right-10 -top-12 size-36 rounded-full bg-white/10" />
-        <p className="relative text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-200">{EVENT.tag}</p>
+        <p className="relative text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-200">{EVENT.passDate}</p>
         <h1 className="relative mt-1 text-xl font-extrabold leading-tight">{EVENT.passTitle}</h1>
       </header>
 

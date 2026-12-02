@@ -5,7 +5,9 @@ export const EVENT = {
   dateLong: 'Sunday, 13 December 2026',
   venue: 'HMSI',
   venueFull: 'HMSI 3F Sports Ground, Narasapura',
-  // Shown on the QR pass header and the home page.
+  // Home page and footer.
   tag: '13-12-2026-HMSI-3F',
-  passTitle: '103Ki Foundation Day',
+  // QR pass header.
+  passTitle: 'HMSI 3F Foundation Day 2026',
+  passDate: 'Event date: 13th Dec-2026',
 };

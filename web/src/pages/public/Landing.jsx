@@ -48,8 +48,8 @@ function TicketPreview() {
       <div className="rotate-[-3deg] overflow-hidden rounded-[1.75rem] bg-white shadow-[var(--shadow-card)] ring-1 ring-slate-900/5 transition duration-500 hover:rotate-0">
         <div className="bg-gradient-to-br from-brand-600 to-brand-900 px-5 py-4 text-white">
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-200">{t('Entry pass')}</p>
-          <p className="mt-0.5 text-xs font-semibold text-brand-100">{EVENT.tag}</p>
-          <p className="font-bold">{EVENT.passTitle}</p>
+          <p className="mt-0.5 font-bold">{EVENT.passTitle}</p>
+          <p className="text-xs font-semibold text-brand-100">{EVENT.passDate}</p>
         </div>
         <div className="relative">
           <div className="absolute -left-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-slate-50" />
