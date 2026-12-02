@@ -1,5 +1,6 @@
 // Draws the pass as a shareable PNG ticket: event, venue line, pass type, QR, code, Emp ID, name, relationship, photo.
 import { loadSrc } from '../../lib/image.js';
+import { EVENT } from '../../lib/event.js';
 
 const W = 900;
 const H = 1720;
@@ -35,7 +36,6 @@ function fitText(ctx, text, maxWidth) {
 
 const font = (weight, size, family = 'Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif') =>
   `${weight} ${size}px ${family}`;
-const VENUE_LINE = 'HMSI - 3F • 103Ki';
 const RELATIONS = { spouse: 'Spouse', father: 'Father', mother: 'Mother', child: 'Child', wife: 'Wife', husband: 'Husband', brother: 'Brother', sister: 'Sister' };
 const relationLabel = (r) => RELATIONS[r] || (r ? r[0].toUpperCase() + r.slice(1) : 'Family member');
 const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -53,7 +53,7 @@ export async function renderTicketPng({ type = 'image/png', ...opts }) {
 }
 
 /** Draws the pass onto `canvas` (a new one if not given) and returns it. */
-export async function drawTicket({ qrCanvas, user, eventName, employeeCode, canvas = document.createElement('canvas') }) {
+export async function drawTicket({ qrCanvas, user, employeeCode, canvas = document.createElement('canvas') }) {
   const isFamily = !!user.primaryName;
   if (!qrCanvas) throw new Error('QR not ready');
   if (document.fonts?.ready) await document.fonts.ready.catch(() => {});
@@ -98,14 +98,14 @@ export async function drawTicket({ qrCanvas, user, eventName, employeeCode, canv
 
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = C.brand200;
-  ctx.font = font(600, 24);
-  ctx.fillText(isFamily ? 'FAMILY MEMBER ENTRY PASS' : 'ASSOCIATE ENTRY PASS', tx + 56, ty + 82);
+  ctx.font = font(700, 30);
+  ctx.fillText(EVENT.tag, tx + 56, ty + 82);
   ctx.fillStyle = '#ffffff';
   ctx.font = font(800, 48);
-  ctx.fillText(fitText(ctx, eventName || 'Honda Foundation Day 2026', tw - 112), tx + 56, ty + 150);
+  ctx.fillText(fitText(ctx, EVENT.passTitle, tw - 112), tx + 56, ty + 150);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = font(600, 30);
-  ctx.fillText(VENUE_LINE, tx + 56, ty + 205);
+  ctx.font = font(600, 24);
+  ctx.fillText(isFamily ? 'FAMILY MEMBER ENTRY PASS' : 'ASSOCIATE ENTRY PASS', tx + 56, ty + 205);
 
   // Perforation notches
   ctx.fillStyle = C.bg;
