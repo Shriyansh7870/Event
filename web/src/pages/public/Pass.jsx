@@ -229,10 +229,10 @@ export default function Pass() {
         <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-6 pt-5 pb-6 text-white">
           <div aria-hidden className="absolute -right-10 -top-12 size-40 rounded-full bg-white/10" />
           <div aria-hidden className="absolute -right-2 top-10 size-20 rounded-full bg-white/5" />
-          <h1 className="relative text-xl font-extrabold leading-tight tracking-tight">{EVENT.passTitle}</h1>
-          <p className="relative mt-1 text-sm font-semibold text-brand-100">{EVENT.passDate}</p>
-          <p className="relative mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">{t('Entry pass')}</p>
-          <div className="relative mt-3">
+          <h1 className="relative text-center text-lg font-extrabold leading-tight tracking-tight">{EVENT.passTitle}</h1>
+          <p className="relative mt-1 text-center text-2xl font-extrabold text-brand-100">{EVENT.passDate}</p>
+          <p className="relative mt-1 text-center text-xs font-bold uppercase tracking-[0.2em] text-white/80">{t('Entry pass')}</p>
+          <div className="relative mt-3 flex justify-center">
             {cancelled ? (
               <Badge tone="danger">{t('Cancelled')}</Badge>
             ) : rejected ? (
