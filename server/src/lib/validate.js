@@ -108,13 +108,14 @@ export function validateEmployeeRegistration(body = {}, { routes = [], designati
       if (relation === 'child' && members.filter((x) => x?.relation === 'child').length > 2) throw new HttpError(400, 'Only 2 children (Child-1 and Child-2) can be added', 'family');
       const name = text(m.name);
       if (name.length < 2 || name.length > 80) throw new HttpError(400, `Enter a name for ${label}`, 'family');
-      const age = Number(m.age);
-      if (!Number.isInteger(age) || age < 0 || age > 120) throw new HttpError(400, `Enter the age of ${label}`, 'family');
+      // Age is asked for children only.
+      const age = relation === 'child' ? Number(m.age) : undefined;
+      if (relation === 'child' && (!Number.isInteger(age) || age < 0 || age > 120)) throw new HttpError(400, `Enter the age of ${label}`, 'family');
       let gender;
       if (m.gender != null && m.gender !== '') gender = m.gender;
       if (relation === 'child' && !gender) throw new HttpError(400, `Select the gender of ${label}`, 'family');
       if (gender && !['male', 'female', 'other'].includes(gender)) throw new HttpError(400, `Select the gender of ${label}`, 'family');
-      const member = { name, age, food: food(m.food, 'family'), photo: photoOf(m.photo, 'family', true, label), ...(gender ? { gender } : {}) };
+      const member = { name, ...(age != null ? { age } : {}), food: food(m.food, 'family'), photo: photoOf(m.photo, 'family', true, label), ...(gender ? { gender } : {}) };
       if (relation === 'child') kids.push(member);
       else adults.push({ ...member, relationship: relation === 'spouse' ? 'spouse' : relation });
     });

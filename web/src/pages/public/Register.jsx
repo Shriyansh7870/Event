@@ -340,7 +340,7 @@ function validate(v) {
       if (!m.relation) e[k('relation')] = 'Choose the relationship.';
       if (validators.fullName(m.name)) e[k('name')] = 'Enter their name.';
       const age = Number(m.age);
-      if (m.age === '' || !Number.isInteger(age) || age < 0 || age > 120) e[k('age')] = 'Enter age (0–120).';
+      if (m.relation === 'child' && (m.age === '' || !Number.isInteger(age) || age < 0 || age > 120)) e[k('age')] = 'Enter age (0–120).';
       if (m.relation === 'child' && !m.gender) e[k('gender')] = 'Choose gender.';
       if (!m.food) e[k('food')] = 'Choose food preference.';
       if (!m.photo) e[k('photo')] = 'Add a photo.';
@@ -500,7 +500,7 @@ export default function Register() {
         foodPreference: v.foodPreference,
         photo: v.photo,
         withFamily: v.withFamily,
-        family: v.withFamily === 'yes' ? v.family.map(({ relation, name, age, gender, food, photo }) => ({ relation, name: name.trim(), age: Number(age), ...(gender ? { gender } : {}), food, photo })) : [],
+        family: v.withFamily === 'yes' ? v.family.map(({ relation, name, age, gender, food, photo }) => ({ relation, name: name.trim(), ...(relation === 'child' ? { age: Number(age) } : {}), ...(gender ? { gender } : {}), food, photo })) : [],
         transportRequired: v.transportRequired,
         ...(v.transportRequired === 'yes' ? { route: v.route } : {}),
       };
@@ -691,14 +691,16 @@ export default function Register() {
                                 className="grid size-8 place-items-center rounded-lg text-ink-400 transition hover:bg-danger-50 hover:text-danger-600"><Trash2 className="size-4" /></button>
                             </div>
                             {/* Row 1: who they are. Row 2: food (+ gender for children) beside the photo. */}
-                            <div className="grid gap-4 sm:grid-cols-3">
+                            <div className={cx('grid gap-4', m.relation === 'child' ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
                               <Select label="Relationship" value={m.relation} placeholder="Select" innerRef={ref(`family.${i}.relation`)} error={err('relation')}
                                 options={RELATIONS.map((r) => ({ ...r, disabled: r.id === 'child' ? (m.relation !== 'child' && childCount >= 2) : (r.id !== m.relation && usedRelations.has(r.id)) }))}
                                 onChange={(relation) => setMember(i, { relation })} />
                               <TextField label={bi('Name')} ref={ref(`family.${i}.name`)} value={m.name} autoCapitalize="words" maxLength={80} placeholder="Full name"
                                 onChange={(e) => setMember(i, { name: e.target.value })} error={err('name')} />
-                              <TextField label={bi('Age')} ref={ref(`family.${i}.age`)} value={m.age} type="number" inputMode="numeric" min={0} max={120} placeholder="Years"
-                                onChange={(e) => setMember(i, { age: e.target.value.replace(/\D/g, '').slice(0, 3) })} error={err('age')} />
+                              {m.relation === 'child' && (
+                                <TextField label={bi('Age')} ref={ref(`family.${i}.age`)} value={m.age} type="number" inputMode="numeric" min={0} max={120} placeholder="Years"
+                                  onChange={(e) => setMember(i, { age: e.target.value.replace(/\D/g, '').slice(0, 3) })} error={err('age')} />
+                              )}
                             </div>
                             <div className="mt-4 grid gap-4 md:grid-cols-2 md:items-start">
                               <div className="space-y-4">
