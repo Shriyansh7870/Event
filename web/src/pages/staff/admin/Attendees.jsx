@@ -1,6 +1,6 @@
 // Admin "Attendees" tab: toolbar (search, status filter, export) + full-width table with pagination. Cards below md.
 import { useEffect, useRef, useState } from 'react';
-import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, MessageCircle, RotateCcw, Search, Users, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, MessageCircle, RotateCcw, Search, Trash2, Users, X } from 'lucide-react';
 import { Avatar, Badge, Button, Input, cx } from '../../../components/ui.jsx';
 import { EmptyState, Panel } from '../adminKit.jsx';
 import { Skeleton, formatTime, useDebounced } from '../shared.jsx';
@@ -10,6 +10,7 @@ import CancelDialog from './CancelDialog.jsx';
 import ApprovalDialog from './ApprovalDialog.jsx';
 import ViewDialog from './ViewDialog.jsx';
 import WhatsAppDialog from './WhatsAppDialog.jsx';
+import DeleteDialog from './DeleteDialog.jsx';
 
 const REFRESH_MS = 5_000; // pick up gate scans without reloading the page
 const PAGE_SIZE = 12; // the server returns one page at a time
@@ -27,7 +28,7 @@ const COLUMNS = [
   { id: 'registered', label: 'Registered', width: 116, min: 96 },
   { id: 'source', label: 'Source', width: 86, min: 70 },
 ];
-const ACTIONS_WIDTH = 196; // fixed, pinned to the right edge
+const ACTIONS_WIDTH = 234; // fixed, pinned to the right edge
 const WIDTHS_KEY = 'qrp.admin.attendeeColumns.v3';
 
 function useColumnWidths() {
@@ -98,6 +99,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   const [cancelUser, setCancelUser] = useState(null);
   const [review, setReview] = useState(null); // { user, decision }
   const [viewUser, setViewUser] = useState(null);
+  const [deleteUser, setDeleteUser] = useState(null);
   const cols = useColumnWidths();
   const tableWidth = COLUMNS.reduce((sum, c) => sum + cols.widths[c.id], 0) + ACTIONS_WIDTH;
 
@@ -208,13 +210,13 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items.map((u) => <UserRow key={u.id} user={u} open={open.has(u.id)} onToggle={() => toggleOpen(u.id)} onWhatsApp={setWaUser} onCancel={setCancelUser} onReview={(u, decision) => setReview({ user: u, decision })} onView={setViewUser} call={call} onPatched={patchUser} />)}
+                    {data.items.map((u) => <UserRow key={u.id} user={u} open={open.has(u.id)} onToggle={() => toggleOpen(u.id)} onWhatsApp={setWaUser} onCancel={setCancelUser} onReview={(u, decision) => setReview({ user: u, decision })} onView={setViewUser} onDelete={setDeleteUser} call={call} onPatched={patchUser} />)}
                   </tbody>
                 </table>
               </div>
               {/* phones: cards */}
               <ul className="md:hidden divide-y divide-slate-100">
-                {data.items.map((u) => <UserCard key={u.id} user={u} onWhatsApp={setWaUser} onCancel={setCancelUser} onReview={(u, decision) => setReview({ user: u, decision })} onView={setViewUser} call={call} onPatched={patchUser} />)}
+                {data.items.map((u) => <UserCard key={u.id} user={u} onWhatsApp={setWaUser} onCancel={setCancelUser} onReview={(u, decision) => setReview({ user: u, decision })} onView={setViewUser} onDelete={setDeleteUser} call={call} onPatched={patchUser} />)}
               </ul>
             </div>
           )}
@@ -228,6 +230,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
       {cancelUser && <CancelDialog user={cancelUser} call={call} onCancelled={patchUser} onClose={() => setCancelUser(null)} />}
       {viewUser && <ViewDialog user={viewUser} call={call} onClose={() => setViewUser(null)} />}
       {review && <ApprovalDialog user={review.user} decision={review.decision} call={call} onDone={patchUser} onClose={() => setReview(null)} />}
+      {deleteUser && <DeleteDialog user={deleteUser} call={call} onDeleted={() => { setReload((r) => r + 1); onChanged(); }} onClose={() => setDeleteUser(null)} />}
       {waUser && <WhatsAppDialog user={waUser} call={call} onSent={markSent} onClose={() => setWaUser(null)} />}
     </div>
   );
@@ -354,7 +357,7 @@ function IconBtn({ icon: Icon, label, tone = 'neutral', className, ...props }) {
  * Every row has the same layout: [View] [main action] [secondary action].
  * Pending: Approve / Reject. Rejected: Approve. Approved: Send on WhatsApp / Cancel pass. Cancelled: Reactivate.
  */
-function Actions({ user, t, onWhatsApp, onReview, onView }) {
+function Actions({ user, t, onWhatsApp, onReview, onView, onDelete }) {
   const name = user.fullName;
   let main = null;
   let side = null;
@@ -382,6 +385,7 @@ function Actions({ user, t, onWhatsApp, onReview, onView }) {
       <IconBtn icon={Eye} label={`View all details of ${name}`} onClick={() => onView(user)} />
       {main}
       {side || <span className="size-8 shrink-0" aria-hidden />}
+      {onDelete && !user.primaryId && <IconBtn icon={Trash2} tone="danger" label={`Delete registration of ${name}`} onClick={() => onDelete(user)} />}
     </div>
   );
 }
@@ -477,7 +481,7 @@ function FamilyStack({ user, onToggle, open }) {
   );
 }
 
-function UserRow({ user, open, onToggle, onWhatsApp, onCancel, onReview, onView, call, onPatched }) {
+function UserRow({ user, open, onToggle, onWhatsApp, onCancel, onReview, onView, onDelete, call, onPatched }) {
   const t = useToggleStatus(user, call, onPatched, onCancel);
   const muted = <span className="text-ink-300">—</span>;
   const members = user.members || [];
@@ -515,7 +519,7 @@ function UserRow({ user, open, onToggle, onWhatsApp, onCancel, onReview, onView,
         <td className={cx(CELL, 'text-ink-600 tabular-nums')} title={formatTime(user.createdAt)}><span className="block truncate">{formatDate(user.createdAt)}</span></td>
         <td className={CELL}><SourceBadge user={user} /></td>
         <td className={cx(CELL, PIN)}>
-          <Actions user={user} t={t} onWhatsApp={onWhatsApp} onReview={onReview} onView={onView} />
+          <Actions user={user} t={t} onWhatsApp={onWhatsApp} onReview={onReview} onView={onView} onDelete={onDelete} />
           {t.err && <p className="text-xs text-danger-600 mt-1 truncate" title={t.err}>{t.err}</p>}
         </td>
       </tr>
@@ -562,7 +566,7 @@ function MemberRow({ member: m, last, onWhatsApp, onCancel, onView, call, onPatc
   );
 }
 
-function UserCard({ user, onWhatsApp, onCancel, onReview, onView, call, onPatched }) {
+function UserCard({ user, onWhatsApp, onCancel, onReview, onView, onDelete, call, onPatched }) {
   const t = useToggleStatus(user, call, onPatched, onCancel);
   return (
     <li className="px-4 py-3.5">
@@ -595,7 +599,7 @@ function UserCard({ user, onWhatsApp, onCancel, onReview, onView, call, onPatche
           ))}
         </ul>
       )}
-      <div className="mt-2.5 pl-13 max-w-xs"><Actions user={user} t={t} onWhatsApp={onWhatsApp} onReview={onReview} onView={onView} /></div>
+      <div className="mt-2.5 pl-13 max-w-xs"><Actions user={user} t={t} onWhatsApp={onWhatsApp} onReview={onReview} onView={onView} onDelete={onDelete} /></div>
       {t.err && <p className="pl-13 text-xs text-danger-600 mt-1">{t.err}</p>}
     </li>
   );

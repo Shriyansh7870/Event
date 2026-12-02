@@ -196,6 +196,21 @@ router.get('/users/:id', async (req, res) => {
   });
 });
 
+// Permanently deletes a registration (e.g. a test entry) with its family passes and check-ins,
+// so that Employee ID can register again. Family members are removed with their main registrant only.
+router.delete('/users/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  const user = await User.findById(req.params.id, { primaryId: 1, fullName: 1 }).lean();
+  if (!user) throw new HttpError(404, 'User not found');
+  if (user.primaryId) throw new HttpError(409, 'Family passes are deleted with the main registrant');
+  const family = await User.find({ primaryId: user._id }, { _id: 1 }).lean();
+  const ids = [user._id, ...family.map((f) => f._id)];
+  await Checkin.deleteMany({ userId: { $in: ids } });
+  const { deletedCount } = await User.deleteMany({ _id: { $in: ids } });
+  console.log(`[admin] ${req.staff?.username || 'admin'} deleted registration ${user.fullName} (${deletedCount} passes)`);
+  res.json({ deleted: deletedCount });
+});
+
 // Approve or reject a self-registration. A main registrant's decision applies to their guests too.
 router.post('/users/:id/approval', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');

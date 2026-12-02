@@ -97,6 +97,14 @@ test('associate form: not attending list, family details and transport', async (
     const kid = detail.family.find((m) => m.relation === 'child');
     assert.deepEqual([kid.age, kid.gender, kid.foodPreference, !!kid.photo], [6, 'female', 'nonveg', true]);
     assert.equal(detail.user.kids[0].photo, undefined); // member photos are not repeated in lists
+
+    // Deleting a registration removes its family passes and frees the Employee ID; the employee list is untouched.
+    const del = (id) => fetch(`${base}/admin/users/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).then(async (r) => ({ status: r.status, body: await r.json() }));
+    assert.equal((await del(detail.family[0].id)).status, 409); // family members go with the main registrant
+    assert.deepEqual(await del(yes.body.user.id), { status: 200, body: { deleted: 3 } });
+    assert.equal((await req(`/admin/users/${detail.family[0].id}`, null, true)).status, 404);
+    assert.deepEqual((await req('/employee-code/100100')).body, { ...check, available: true });
+    assert.equal((await req('/admin/employees', null, true)).body.counts.all, 2);
   } finally {
     if (server) await new Promise((r) => server.close(r));
     await disconnectDB();
