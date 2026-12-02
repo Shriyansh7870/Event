@@ -40,6 +40,200 @@ const RELATIONS = { spouse: 'Spouse', father: 'Father', mother: 'Mother', child:
 const relationLabel = (r) => RELATIONS[r] || (r ? r[0].toUpperCase() + r.slice(1) : 'Family member');
 const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
+// ── Festive background (cream paper, red/yellow swooshes, confetti, palace, heritage skyline, waves) ──
+// A text-free artwork at /branding/pass-bg.png (900×1720) replaces the drawn background when present.
+let bgImage; // Promise<HTMLImageElement|null>, loaded once (bulk downloads draw thousands of passes)
+const loadBackground = () => (bgImage ??= loadSrc('/branding/pass-bg.png').catch(() => null));
+
+const RED = '#c92127';
+const YELLOW = '#f5c518';
+const ORANGE = '#f97316';
+
+function tri(ctx, x, y, size, rot, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.lineTo(size * 0.9, size * 0.6);
+  ctx.lineTo(-size * 0.9, size * 0.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Temple tower: base, stepped tiers, kalasha on top. `x` is the centre, `b` the ground line. */
+function gopuram(ctx, x, b, w, h) {
+  const baseH = h * 0.28;
+  ctx.fillRect(x - w / 2, b - baseH, w, baseH);
+  const tiers = 5;
+  const tierH = (h * 0.6) / tiers;
+  for (let i = 0; i < tiers; i++) {
+    const y = b - baseH - i * tierH;
+    const w0 = w * (0.92 - i * 0.1);
+    const w1 = w * (0.86 - i * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(x - w0 / 2, y);
+    ctx.lineTo(x + w0 / 2, y);
+    ctx.lineTo(x + w1 / 2, y - tierH);
+    ctx.lineTo(x - w1 / 2, y - tierH);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const top = b - baseH - tiers * tierH;
+  ctx.beginPath();
+  ctx.ellipse(x, top - w * 0.06, w * 0.12, w * 0.09, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(x - 1.5, top - h * 0.12, 3, h * 0.08);
+}
+
+/** Domed building: block, drum, onion dome, spire. */
+function domed(ctx, x, b, w, h) {
+  const baseH = h * 0.45;
+  ctx.fillRect(x - w / 2, b - baseH, w, baseH);
+  const drumW = w * 0.55, drumH = h * 0.12;
+  ctx.fillRect(x - drumW / 2, b - baseH - drumH, drumW, drumH);
+  ctx.beginPath();
+  ctx.ellipse(x, b - baseH - drumH, w * 0.28, h * 0.32, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(x - 2, b - baseH - drumH - h * 0.32 - h * 0.1, 4, h * 0.1);
+}
+
+/** Pillared hall: roof slab over columns. */
+function hall(ctx, x0, x1, b, h, gap) {
+  ctx.fillRect(x0 - 6, b - h, x1 - x0 + 12, h * 0.22);
+  ctx.fillRect(x0, b - h * 0.12, x1 - x0, h * 0.12);
+  for (let x = x0; x < x1 - 6; x += gap) ctx.fillRect(x, b - h, gap * 0.45, h);
+}
+
+function drawBackground(ctx, tx, ty, tw, th) {
+  // Cream paper with a warm glow towards the bottom
+  const paper = ctx.createLinearGradient(0, ty, 0, ty + th);
+  paper.addColorStop(0, '#fffbf2');
+  paper.addColorStop(0.55, '#fdf3dc');
+  paper.addColorStop(1, '#f8e2b5');
+  ctx.fillStyle = paper;
+  ctx.fillRect(tx, ty, tw, th);
+  const glow = ctx.createRadialGradient(tx + tw / 2, ty + th * 0.42, 40, tx + tw / 2, ty + th * 0.42, tw * 0.75);
+  glow.addColorStop(0, 'rgba(255,255,255,0.75)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(tx, ty, tw, th);
+
+  // Faint palace behind the header (top right)
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = '#b7792f';
+  const pb = ty + 292;
+  hall(ctx, tx + tw - 290, tx + tw - 20, pb, 70, 22);
+  domed(ctx, tx + tw - 155, pb - 70, 110, 120);
+  domed(ctx, tx + tw - 255, pb - 50, 46, 60);
+  domed(ctx, tx + tw - 55, pb - 50, 46, 60);
+  ctx.restore();
+
+  // Swooshes in the top-left corner: yellow under red
+  ctx.fillStyle = YELLOW;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty + 175);
+  ctx.quadraticCurveTo(tx + 30, ty + 30, tx + 360, ty);
+  ctx.lineTo(tx + 250, ty);
+  ctx.quadraticCurveTo(tx + 20, ty + 20, tx, ty + 120);
+  ctx.closePath();
+  ctx.fill();
+  const red = ctx.createLinearGradient(tx, ty + 120, tx + 260, ty);
+  red.addColorStop(0, '#a3161b');
+  red.addColorStop(1, RED);
+  ctx.fillStyle = red;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty + 125);
+  ctx.quadraticCurveTo(tx + 18, ty + 18, tx + 255, ty);
+  ctx.lineTo(tx + 150, ty);
+  ctx.quadraticCurveTo(tx + 8, ty + 10, tx, ty + 70);
+  ctx.closePath();
+  ctx.fill();
+
+  // Confetti, kept clear of the text
+  [
+    [tx + 30, ty + 235, RED, 0.4], [tx + 34, ty + 305, YELLOW, 1.2], [tx + tw - 38, ty + 150, ORANGE, 2],
+    [tx + tw - 70, ty + 48, RED, 0.8], [tx + tw - 30, ty + 300, YELLOW, 2.5], [tx + 520, ty + 34, YELLOW, 1],
+    [tx + 630, ty + 26, RED, 2.2], [tx + 410, ty + 22, ORANGE, 0.3], [tx + tw - 26, ty + 225, RED, 1.6],
+  ].forEach(([x, y, c, rot]) => tri(ctx, x, y, 9, rot, c));
+
+  // Heritage skyline along the bottom
+  const b = ty + th - 128;
+  const stone = ctx.createLinearGradient(0, b - 200, 0, b);
+  stone.addColorStop(0, '#d9a75a');
+  stone.addColorStop(1, '#a8692a');
+  ctx.save();
+  ctx.globalAlpha = 0.35; // distant layer
+  ctx.fillStyle = '#d6a35a';
+  domed(ctx, tx + 90, b, 90, 130);
+  gopuram(ctx, tx + 320, b, 66, 148);
+  gopuram(ctx, tx + 540, b, 60, 150);
+  domed(ctx, tx + 700, b, 96, 124);
+  ctx.globalAlpha = 0.9; // near layer
+  ctx.fillStyle = stone;
+  hall(ctx, tx, tx + 150, b, 70, 20);
+  gopuram(ctx, tx + 205, b, 105, 158);
+  hall(ctx, tx + 280, tx + 430, b, 82, 22);
+  domed(ctx, tx + 355, b - 82, 62, 70);
+  gopuram(ctx, tx + 480, b, 78, 132);
+  domed(ctx, tx + 600, b, 116, 124);
+  gopuram(ctx, tx + 718, b, 70, 125);
+  hall(ctx, tx + 758, tx + tw, b, 62, 18);
+  ctx.fillRect(tx, b - 8, tw, 12); // ground
+  ctx.restore();
+
+  // Waves: yellow, then red with the safety line on it
+  ctx.fillStyle = YELLOW;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty + th - 150);
+  ctx.bezierCurveTo(tx + 250, ty + th - 205, tx + 520, ty + th - 95, tx + tw, ty + th - 172);
+  ctx.lineTo(tx + tw, ty + th);
+  ctx.lineTo(tx, ty + th);
+  ctx.closePath();
+  ctx.fill();
+  const wave = ctx.createLinearGradient(tx, 0, tx + tw, 0);
+  wave.addColorStop(0, '#a3161b');
+  wave.addColorStop(0.5, RED);
+  wave.addColorStop(1, '#e0352b');
+  ctx.fillStyle = wave;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty + th - 118);
+  ctx.bezierCurveTo(tx + 260, ty + th - 168, tx + 530, ty + th - 66, tx + tw, ty + th - 140);
+  ctx.lineTo(tx + tw, ty + th);
+  ctx.lineTo(tx, ty + th);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Red ribbon with slanted ends and two accent stripes (holds "ENTRY PASS"). */
+function ribbon(ctx, x0, x1, y, h) {
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, RED);
+  g.addColorStop(0.75, '#e2381f');
+  g.addColorStop(1, ORANGE);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x0 + 24, y);
+  ctx.lineTo(x1, y);
+  ctx.lineTo(x1 - 24, y + h);
+  ctx.lineTo(x0, y + h);
+  ctx.closePath();
+  ctx.fill();
+  [[14, ORANGE], [40, RED]].forEach(([off, c]) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x1 + off, y);
+    ctx.lineTo(x1 + off + 12, y);
+    ctx.lineTo(x1 + off - 12, y + h);
+    ctx.lineTo(x1 + off - 24, y + h);
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
 /**
  * Single pass PNG (Send pass dialog, pass page). Bulk ZIP/PDF draw with drawTicket too, so every pass looks the same.
  * @param {{ qrCanvas: HTMLCanvasElement, user: object, eventName: string }} opts
@@ -69,61 +263,49 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Ticket body
+  // Ticket body: festive background, clipped to the rounded card
   const tx = 50, ty = 50, tw = W - 100, th = H - 100, r = 48;
   ctx.save();
-  ctx.shadowColor = 'rgba(15,23,42,0.12)';
+  ctx.shadowColor = 'rgba(15,23,42,0.14)';
   ctx.shadowBlur = 40;
   ctx.shadowOffsetY = 12;
   roundRect(ctx, tx, ty, tw, th, r);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#fffbf2';
   ctx.fill();
   ctx.restore();
-
-  // Header band
-  const headH = 270;
   ctx.save();
   roundRect(ctx, tx, ty, tw, th, r);
   ctx.clip();
-  const g = ctx.createLinearGradient(tx, ty, tx + tw, ty + headH);
-  g.addColorStop(0, C.brand600);
-  g.addColorStop(1, C.brand900);
-  ctx.fillStyle = g;
-  ctx.fillRect(tx, ty, tw, headH);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.beginPath();
-  ctx.arc(tx + tw - 40, ty + 10, 150, 0, Math.PI * 2);
-  ctx.fill();
+  const art = await loadBackground();
+  if (art) ctx.drawImage(art, tx, ty, tw, th);
+  else drawBackground(ctx, tx, ty, tw, th);
   ctx.restore();
 
   ctx.textBaseline = 'alphabetic';
-  // Header lines, centred: title, date, ENTRY PASS
+  // Header lines, centred: title, date, ENTRY PASS ribbon
   const cx = tx + tw / 2;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#1c1917';
   let titleSize = 40;
   ctx.font = font(800, titleSize);
-  while (titleSize > 28 && ctx.measureText(EVENT.passTitle).width > tw - 80) ctx.font = font(800, (titleSize -= 2)); // shrink, never cut
-  ctx.fillText(EVENT.passTitle, cx, ty + 88);
-  ctx.fillStyle = C.brand200;
+  while (titleSize > 28 && ctx.measureText(EVENT.passTitle).width > tw - 200) ctx.font = font(800, (titleSize -= 2)); // shrink, never cut
+  ctx.fillText(EVENT.passTitle, cx, ty + 118);
+  ctx.fillStyle = RED;
   ctx.font = font(800, 46);
-  ctx.fillText(EVENT.passDate, cx, ty + 155);
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = font(700, 24);
-  ctx.fillText('ENTRY PASS', cx, ty + 212);
+  ctx.fillText(EVENT.passDate, cx, ty + 180);
+  ribbon(ctx, tx + 110, tx + tw - 150, ty + 210, 54);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(800, 28);
+  ctx.fillText('ENTRY PASS', cx - 20, ty + 247);
   ctx.textAlign = 'left';
-
-  // Perforation notches
-  ctx.fillStyle = C.bg;
-  ctx.beginPath(); ctx.arc(tx, ty + headH, 26, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(tx + tw, ty + headH, 26, 0, Math.PI * 2); ctx.fill();
+  const headH = 280;
 
   // Layout, top to bottom: QR, divider, photo + details, pass code, safety strip.
   const qrSize = 400;
-  const qy = ty + headH + 60;
-  const dy = qy + qrSize + 50;
+  const qy = ty + headH + 50;
+  const dy = qy + qrSize + 55;
   const av = 360;
-  const ay = dy + 45;
+  const ay = dy + 30;
 
   // Attendee: photo + Emp ID / Name / Relationship
   const ax = tx + 56;
@@ -153,10 +335,15 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
     ctx.textBaseline = 'alphabetic';
   }
   ctx.restore();
-  ctx.strokeStyle = '#fecaca';
-  ctx.lineWidth = 16;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 14;
   ctx.beginPath();
-  ctx.arc(ax + av / 2, ay + av / 2, av / 2 + 6, 0, Math.PI * 2);
+  ctx.arc(ax + av / 2, ay + av / 2, av / 2 + 5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = RED;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(ax + av / 2, ay + av / 2, av / 2 + 14, 0, Math.PI * 2);
   ctx.stroke();
 
   const rows = [
@@ -170,8 +357,8 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   const rowGap = isFamily ? 84 : 100;
   let ry = ay + av / 2 - ((rows.length - 1) * rowGap) / 2 + 6; // value baselines, vertically centred on the photo
   for (const [label, value] of rows) {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = font(600, 20);
+    ctx.fillStyle = '#9a6b2f';
+    ctx.font = font(700, 20);
     ctx.fillText(label, lx, ry - 40);
     ctx.fillStyle = C.ink900;
     let size = label === 'EMP ID' ? 38 : 36;
@@ -183,7 +370,7 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   }
 
   // Dashed divider
-  ctx.strokeStyle = C.slate200;
+  ctx.strokeStyle = '#e8cf9c';
   ctx.lineWidth = 4;
   ctx.setLineDash([16, 12]);
   ctx.beginPath(); ctx.moveTo(tx + 56, dy); ctx.lineTo(tx + tw - 56, dy); ctx.stroke();
@@ -191,8 +378,14 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
 
   // QR
   const qx = (W - qrSize) / 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(120,70,20,0.18)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 6;
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(qx - 30, qy - 30, qrSize + 60, qrSize + 60); // quiet zone
+  roundRect(ctx, qx - 28, qy - 28, qrSize + 56, qrSize + 56, 24); // quiet zone
+  ctx.fill();
+  ctx.restore();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qrCanvas, qx, qy, qrSize, qrSize);
   ctx.imageSmoothingEnabled = true;
@@ -201,22 +394,18 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.textAlign = 'center';
   ctx.fillStyle = C.ink900;
   ctx.font = font(700, 54, mono);
-  ctx.fillText(user.code || '', W / 2, ay + av + 95);
-  ctx.fillStyle = C.ink500;
-  ctx.font = font(500, 24);
-  ctx.fillText('Show this code if the QR can’t be scanned', W / 2, ay + av + 140);
+  ctx.fillText(user.code || '', W / 2, ay + av + 85);
+  ctx.fillStyle = '#7c5a2e';
+  ctx.font = font(600, 24);
+  ctx.fillText('Show this code if the QR can’t be scanned', W / 2, ay + av + 125);
   ctx.textAlign = 'left';
 
 
-  // Footer: safety reminder
-  const fy = ty + th - 70;
-  ctx.fillStyle = '#fef2f2';
-  roundRect(ctx, tx + 40, fy - 44, tw - 80, 68, 20);
-  ctx.fill();
-  ctx.fillStyle = C.brand600;
+  // Footer: safety reminder on the red wave
+  ctx.fillStyle = '#ffffff';
   ctx.font = font(700, 28);
   ctx.textAlign = 'center';
-  ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, fy);
+  ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, ty + th - 42);
   ctx.textAlign = 'left';
   return canvas;
 }
