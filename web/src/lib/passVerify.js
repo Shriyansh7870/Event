@@ -57,7 +57,7 @@ export async function verifyPass(text, publicKey) {
 
 export const reasonText = {
   invalid: 'The signature does not match. This pass was not issued by us or has been altered.',
-  malformed: 'This QR code is not a Teck Fluence X pass.',
+  malformed: 'This QR code is not a valid event pass.',
   'wrong-key': 'This pass was signed with a different key (another event or an outdated list). Sync and try again.',
   'no-key': 'No verification key on this device yet. Download the attendee list first.',
 };

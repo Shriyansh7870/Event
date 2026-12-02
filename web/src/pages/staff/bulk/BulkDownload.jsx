@@ -90,13 +90,13 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
       let blob; let name;
       if (format === 'zip') {
         blob = await g.generateZip(items, { eventName, fetchPhotos, signal: ctrl.signal, onProgress });
-        name = `TeckFluenceX-passes-${tag}-${today()}.zip`;
+        name = `HMSI-passes-${tag}-${today()}.zip`;
       } else if (format === 'pdf') {
         blob = await g.generatePdf(items, { layout, eventName, fetchPhotos, signal: ctrl.signal, onProgress });
-        name = `TeckFluenceX-passes-${tag}-${layout === 'grid' ? 'badges' : 'pages'}-${today()}.pdf`;
+        name = `HMSI-passes-${tag}-${layout === 'grid' ? 'badges' : 'pages'}-${today()}.pdf`;
       } else {
         blob = await g.generateXlsx(items, { includeToken, signal: ctrl.signal, onProgress });
-        name = `TeckFluenceX-attendees-${tag}-${today()}.xlsx`;
+        name = `HMSI-attendees-${tag}-${today()}.xlsx`;
       }
       downloadBlob(blob, name);
       toast('success', 'Download ready', `${name} · ${formatBytes(blob.size)} · ${formatDuration(performance.now() - started)}`);

@@ -1,4 +1,4 @@
-# Deploying Teck Fluence X — everything on Netlify
+# Deploying HMSI Foundation Day — everything on Netlify
 
 ```
 Browser ──► Netlify ─┬─ website (web/dist, HTTPS)
@@ -11,7 +11,7 @@ All Netlify settings live in `netlify.toml` — nothing to type in the build set
 ```bash
 cd ~/Desktop/QRPRoject
 git init && git add . && git status     # must NOT list server/.env, server/keys/, node_modules
-git commit -m "Teck Fluence X"
+git commit -m "HMSI Foundation Day"
 git branch -M main
 git remote add origin https://github.com/<you>/teck-fluence-x.git
 git push -u origin main
@@ -43,7 +43,7 @@ Save `QR_PRIVATE_JWK` and `JWT_SECRET` in a password manager. **Losing `QR_PRIVA
    | `JWT_SECRET` | from step 3 |
    | `ADMIN_USERNAME` | `admin` |
    | `ADMIN_PASSWORD` | a strong password (used to create the first admin) |
-   | `EVENT_NAME` | `Teck Fluence X` |
+   | `EVENT_NAME` | `HMSI Foundation Day 2026` |
 
 4. **Deploy**. If you added the variables after the first deploy: **Deploys → Trigger deploy → Deploy site**.
 5. Optional: **Site configuration → Change site name** → `teckfluencex` → `https://teckfluencex.netlify.app`.

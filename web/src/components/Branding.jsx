@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { CalendarDays, MapPin } from 'lucide-react';
 import { EVENT } from '../lib/event.js';
 
@@ -12,9 +11,4 @@ export function ClientArtwork() {
       </p>
     </>
   );
-}
-
-export function ProviderLogo() {
-  const [failed, setFailed] = useState(false);
-  return <div className="text-center"><p className="text-[10px] uppercase tracking-[.18em]">Service provider</p>{failed ? <><p className="text-xl font-extrabold tracking-tight"><span className="bg-gradient-to-r from-sky-600 to-purple-800 bg-clip-text text-transparent">Techfluence</span><span className="text-red-600">X</span></p><p className="text-[10px] tracking-widest">Innovate Beyond the X</p></> : <img src="/branding/techfluencex.jpg" alt="TechfluenceX — service provider" className="mx-auto mt-2 h-20 w-44 rounded-lg bg-white object-cover object-center" onError={() => setFailed(true)} />}</div>;
 }

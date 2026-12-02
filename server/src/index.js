@@ -7,7 +7,7 @@ async function main() {
   await bootstrap();
 
   const server = createApp().listen(config.port, () => {
-    console.log(`[http] Teck Fluence X API listening on http://localhost:${config.port}/api`);
+    console.log(`[http] HMSI Foundation Day API listening on http://localhost:${config.port}/api`);
   });
 
   let closing = false;

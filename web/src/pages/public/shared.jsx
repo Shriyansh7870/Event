@@ -2,7 +2,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { WifiOff, AlertCircle, LogIn, LayoutDashboard, Menu, X } from 'lucide-react';
-import { ProviderLogo } from '../../components/Branding.jsx';
 import { EVENT } from '../../lib/event.js';
 import { LangSwitch, useLang } from '../../lib/i18n.jsx';
 import { Logo, Input, cx } from '../../components/ui.jsx';
@@ -155,7 +154,6 @@ export function SiteFooter() {
     <footer className="no-print border-t border-slate-200 bg-white/60">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-sm text-ink-500 sm:flex-row sm:px-6 lg:px-8">
         <p>© {new Date().getFullYear()} {EVENT.name} · {EVENT.passDate}</p>
-        <ProviderLogo />
         <nav aria-label="Footer" className="flex items-center gap-1">
           <Link to="/register" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">{t('Register')}</Link>
           <Link to="/find-pass" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">{t('Find my pass')}</Link>

@@ -208,8 +208,8 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.textAlign = 'left';
 
 
-  // Footer: safety reminder + service provider
-  const fy = ty + th - 120;
+  // Footer: safety reminder
+  const fy = ty + th - 70;
   ctx.fillStyle = '#fef2f2';
   roundRect(ctx, tx + 40, fy - 44, tw - 80, 68, 20);
   ctx.fill();
@@ -217,9 +217,6 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.font = font(700, 28);
   ctx.textAlign = 'center';
   ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, fy);
-  ctx.fillStyle = C.ink500;
-  ctx.font = font(500, 20);
-  ctx.fillText('Service provider: TechfluenceX', W / 2, ty + th - 36);
   ctx.textAlign = 'left';
   return canvas;
 }

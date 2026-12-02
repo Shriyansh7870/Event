@@ -161,7 +161,7 @@ function Dashboard({ session }) {
 
       <div className="lg:pl-64 2xl:pl-72 min-w-0">
         <MobileHeader tabs={TABS} tab={tab} onTab={goTab} badges={badges} onSignOut={signOut} />
-        <TopBar {...headerProps} subtitle="Teck Fluence X · Admin" />
+        <TopBar {...headerProps} subtitle="HMSI Foundation Day · Admin" />
 
         <main>
           <AdminContent>

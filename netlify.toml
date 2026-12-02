@@ -1,4 +1,4 @@
-# Netlify config — deploys BOTH parts of Teck Fluence X from this repo:
+# Netlify config — deploys BOTH parts of HMSI Foundation Day from this repo:
 #   • web/    React PWA            → static site (web/dist)
 #   • server/ Express + MongoDB API → Netlify Function at /api/* (server/netlify/functions/api.mjs)
 # Database: MongoDB Atlas (set MONGODB_URI etc. in Netlify → Site configuration → Environment variables).

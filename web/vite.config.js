@@ -12,7 +12,7 @@ export default defineConfig({
       includeAssets: ['favicon.svg'],
       manifest: {
         name: 'HMSI Foundation Day 2026 Event Pass',
-        short_name: 'TFX Pass',
+        short_name: 'HMSI Pass',
         description: 'Register, get your QR pass, and verify entry — even offline.',
         theme_color: '#4f46e5',
         background_color: '#f8fafc',

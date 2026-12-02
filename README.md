@@ -29,7 +29,7 @@ Default staff login (dev): `admin` / `admin123`. Change `ADMIN_PASSWORD` and set
 | Dashboard, attendees, duplicates, CSV, staff | Admin | `/admin` |
 
 ## Bulk registration (Admin → Bulk)
-1. **Download template** (`TeckFluenceX-attendees-template.xlsx`) — columns: Full Name, Mobile, Email, Organization.
+1. **Download template** (`HMSI-attendees-template.xlsx`) — columns: Full Name, Mobile, Email, Organization.
    Other header names (Name, Phone, E-mail, Company…) are recognised automatically; .xlsx, .xls and .csv are accepted.
 2. **Upload** the file → preview shows Ready / Error / Duplicate-in-file per row → **Register N attendees**.
    Rows are sent in chunks of 500; already-registered emails/mobiles are skipped, never duplicated.
@@ -55,7 +55,7 @@ Bulk-registered attendees are included in the gate phones' offline list on their
 
 ## Family registration — HMSI Foundation Day 2026
 
-HMSI Foundation Day 2026 is the client event; TechfluenceX is the service provider.
+HMSI Foundation Day 2026.
 Public registration uses full name and mobile number, with no email field. Add up to
 5 additional adults (name and relationship) and 5 children (name). The primary
 registrant is separate from those limits. Every person gets their own code and QR pass, linked to the

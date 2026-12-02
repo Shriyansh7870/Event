@@ -50,7 +50,7 @@ export default function StaffLogin() {
         </main>
 
         <footer className="px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-8 text-center lg:text-left text-xs text-ink-400">
-          © {new Date().getFullYear()} Teck Fluence X · Staff access only
+          © {new Date().getFullYear()} HMSI Foundation Day · Staff access only
         </footer>
       </div>
     </div>
@@ -74,7 +74,7 @@ function BrandPanel() {
         <span className="grid size-9 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25">
           <img src="/favicon.svg" alt="" className="size-6" />
         </span>
-        Teck Fluence X
+        HMSI Foundation Day
       </Link>
 
       <div className="relative my-auto max-w-lg py-10">
@@ -104,7 +104,7 @@ function BrandPanel() {
         <ScanPreview />
       </div>
 
-      <p className="relative text-sm text-white/55">Trusted entry for Teck Fluence X events</p>
+      <p className="relative text-sm text-white/55">Trusted entry for HMSI Foundation Day</p>
     </aside>
   );
 }

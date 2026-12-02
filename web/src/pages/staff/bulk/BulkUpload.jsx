@@ -20,7 +20,7 @@ const FULL = 'col-span-2 lg:col-span-12';
 
 export async function downloadTemplate(toast) {
   try {
-    await downloadXlsx([TEMPLATE_HEADERS, ...TEMPLATE_ROWS], 'TeckFluenceX-attendees-template.xlsx', { sheetName: 'Attendees', widths: [26, 18, 32, 28] });
+    await downloadXlsx([TEMPLATE_HEADERS, ...TEMPLATE_ROWS], 'HMSI-attendees-template.xlsx', { sheetName: 'Attendees', widths: [26, 18, 32, 28] });
     toast('success', 'Template downloaded', 'Fill it in, then drop it here.');
   } catch (e) {
     toast('error', 'Could not create the template', errorMessage(e));
@@ -160,7 +160,7 @@ export default function BulkUpload({ call, online, toast, onUploaded, onDownload
     const aoa = buildErrorReport(analysis.headers, rows, { skipped: R.skipped, failed: R.failed, unsent });
     if (aoa.length <= 1) { toast('info', 'Nothing to report', 'Every row was registered.'); return; }
     try {
-      await downloadXlsx(aoa, `TeckFluenceX-error-report-${R.batchId || today()}.xlsx`, {
+      await downloadXlsx(aoa, `HMSI-error-report-${R.batchId || today()}.xlsx`, {
         sheetName: 'Issues', widths: [6, ...analysis.headers.map(() => 22), 18, 48],
       });
       toast('success', 'Error report downloaded', plural(aoa.length - 1, 'row'));
