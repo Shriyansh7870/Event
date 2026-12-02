@@ -154,7 +154,7 @@ export function SiteFooter() {
   return (
     <footer className="no-print border-t border-slate-200 bg-white/60">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-sm text-ink-500 sm:flex-row sm:px-6 lg:px-8">
-        <p>© {new Date().getFullYear()} {EVENT.name} · {EVENT.date} · {EVENT.venue}</p>
+        <p>© {new Date().getFullYear()} {EVENT.name} · {EVENT.tag}</p>
         <ProviderLogo />
         <nav aria-label="Footer" className="flex items-center gap-1">
           <Link to="/register" className="rounded-md px-2 py-1 hover:text-brand-700 hover:bg-slate-100 transition">{t('Register')}</Link>
