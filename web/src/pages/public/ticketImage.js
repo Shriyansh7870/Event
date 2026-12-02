@@ -44,6 +44,37 @@ const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 // A text-free artwork at /branding/pass-bg.png (900×1720) replaces the drawn background when present.
 let bgImage; // Promise<HTMLImageElement|null>, loaded once (bulk downloads draw thousands of passes)
 const loadBackground = () => (bgImage ??= loadSrc('/branding/pass-bg.png').catch(() => null));
+// Artwork pieces taken from the design template (no text): temple skyline strip and palace.
+let artPieces; // Promise<{ temples, palace }>
+const loadArt = () => (artPieces ??= Promise.all(['/branding/pass-temples.jpg', '/branding/pass-palace.png'].map((u) => loadSrc(u).catch(() => null)))
+  .then(([temples, palace]) => ({ temples, palace })));
+
+/** Draws an image with its edges faded into the background (top/left/right/bottom fade widths as fractions). */
+function fadedImage(ctx, img, x, y, w, h, { top = 0, bottom = 0, left = 0, right = 0 } = {}, alpha = 1) {
+  const off = document.createElement('canvas');
+  off.width = Math.round(w);
+  off.height = Math.round(h);
+  const o = off.getContext('2d');
+  o.drawImage(img, 0, 0, off.width, off.height);
+  o.globalCompositeOperation = 'destination-in';
+  const fade = (x0, y0, x1, y1, f) => {
+    if (!f) return;
+    const g = o.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(f, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,1)');
+    o.fillStyle = g;
+    o.fillRect(0, 0, off.width, off.height);
+  };
+  fade(0, 0, 0, off.height, top);
+  fade(0, off.height, 0, 0, bottom);
+  fade(0, 0, off.width, 0, left);
+  fade(off.width, 0, 0, 0, right);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(off, x, y, w, h);
+  ctx.restore();
+}
 
 const RED = '#c92127';
 const YELLOW = '#f5c518';
@@ -133,7 +164,7 @@ function solid(ctx, x, w, b, draw) {
   ctx.restore();
 }
 
-function drawBackground(ctx, tx, ty, tw, th) {
+function drawBackground(ctx, tx, ty, tw, th, art = {}) {
   // Cream paper with a warm glow towards the bottom
   const paper = ctx.createLinearGradient(0, ty, 0, ty + th);
   paper.addColorStop(0, '#fffbf2');
@@ -147,7 +178,9 @@ function drawBackground(ctx, tx, ty, tw, th) {
   ctx.fillStyle = glow;
   ctx.fillRect(tx, ty, tw, th);
 
-  // Faint palace behind the header (top right)
+  // Palace behind the header (top right): template artwork, else drawn
+  if (art.palace) fadedImage(ctx, art.palace, tx + tw - 205, ty + 120, 195, 195, { left: 0.35, bottom: 0.3, top: 0.15 }, 0.85);
+  else {
   ctx.save();
   ctx.globalAlpha = 0.16;
   ctx.fillStyle = '#b7792f';
@@ -157,6 +190,7 @@ function drawBackground(ctx, tx, ty, tw, th) {
   domed(ctx, tx + tw - 255, pb - 50, 46, 60);
   domed(ctx, tx + tw - 55, pb - 50, 46, 60);
   ctx.restore();
+  }
 
   // Swooshes in the top-left corner: yellow under red
   ctx.fillStyle = YELLOW;
@@ -186,8 +220,12 @@ function drawBackground(ctx, tx, ty, tw, th) {
     [tx + 630, ty + 26, RED, 2.2], [tx + 410, ty + 22, ORANGE, 0.3], [tx + tw - 26, ty + 225, RED, 1.6],
   ].forEach(([x, y, c, rot]) => tri(ctx, x, y, 9, rot, c));
 
-  // Heritage skyline along the bottom
+  // Heritage skyline along the bottom: template artwork, else drawn
   const b = ty + th - 128;
+  if (art.temples) {
+    const h = (art.temples.height * tw) / art.temples.width;
+    fadedImage(ctx, art.temples, tx - tw * 0.125, ty + th - 62 - h * 1.25, tw * 1.25, h * 1.25, { top: 0.35 }); // same aspect, sides cropped by the card
+  } else {
   const stone = ctx.createLinearGradient(0, b - 200, 0, b);
   stone.addColorStop(0, '#d9a75a');
   stone.addColorStop(1, '#a8692a');
@@ -215,12 +253,13 @@ function drawBackground(ctx, tx, ty, tw, th) {
   ctx.fillStyle = stone;
   ctx.fillRect(tx, b - 8, tw, 12); // ground
   ctx.restore();
+  }
 
   // Waves: yellow, then red with the safety line on it
   ctx.fillStyle = YELLOW;
   ctx.beginPath();
-  ctx.moveTo(tx, ty + th - 150);
-  ctx.bezierCurveTo(tx + 250, ty + th - 205, tx + 520, ty + th - 95, tx + tw, ty + th - 172);
+  ctx.moveTo(tx, ty + th - 104);
+  ctx.bezierCurveTo(tx + 250, ty + th - 150, tx + 520, ty + th - 62, tx + tw, ty + th - 126);
   ctx.lineTo(tx + tw, ty + th);
   ctx.lineTo(tx, ty + th);
   ctx.closePath();
@@ -231,8 +270,8 @@ function drawBackground(ctx, tx, ty, tw, th) {
   wave.addColorStop(1, '#e0352b');
   ctx.fillStyle = wave;
   ctx.beginPath();
-  ctx.moveTo(tx, ty + th - 118);
-  ctx.bezierCurveTo(tx + 260, ty + th - 168, tx + 530, ty + th - 66, tx + tw, ty + th - 140);
+  ctx.moveTo(tx, ty + th - 80);
+  ctx.bezierCurveTo(tx + 260, ty + th - 122, tx + 530, ty + th - 40, tx + tw, ty + th - 102);
   ctx.lineTo(tx + tw, ty + th);
   ctx.lineTo(tx, ty + th);
   ctx.closePath();
@@ -307,9 +346,9 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.save();
   roundRect(ctx, tx, ty, tw, th, r);
   ctx.clip();
-  const art = await loadBackground();
-  if (art) ctx.drawImage(art, tx, ty, tw, th);
-  else drawBackground(ctx, tx, ty, tw, th);
+  const full = await loadBackground();
+  if (full) ctx.drawImage(full, tx, ty, tw, th);
+  else drawBackground(ctx, tx, ty, tw, th, await loadArt());
   ctx.restore();
 
   ctx.textBaseline = 'alphabetic';
@@ -436,7 +475,7 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.fillStyle = '#ffffff';
   ctx.font = font(700, 28);
   ctx.textAlign = 'center';
-  ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, ty + th - 42);
+  ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, ty + th - 26);
   ctx.textAlign = 'left';
   return canvas;
 }
