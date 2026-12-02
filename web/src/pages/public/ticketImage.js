@@ -98,7 +98,9 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
 
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffffff';
-  ctx.font = font(800, 48);
+  let titleSize = 48;
+  ctx.font = font(800, titleSize);
+  while (titleSize > 30 && ctx.measureText(EVENT.passTitle).width > tw - 112) ctx.font = font(800, (titleSize -= 2)); // shrink, don't cut
   ctx.fillText(fitText(ctx, EVENT.passTitle, tw - 112), tx + 56, ty + 95);
   ctx.fillStyle = C.brand200;
   ctx.font = font(600, 30);
@@ -113,10 +115,10 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.beginPath(); ctx.arc(tx + tw, ty + headH, 26, 0, Math.PI * 2); ctx.fill();
 
   // Layout, top to bottom: QR, divider, photo + details, pass code, safety strip.
-  const qrSize = 440;
+  const qrSize = 400;
   const qy = ty + headH + 60;
   const dy = qy + qrSize + 50;
-  const av = 340;
+  const av = 360;
   const ay = dy + 45;
 
   // Attendee: photo + Emp ID / Name / Relationship
@@ -147,10 +149,10 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
     ctx.textBaseline = 'alphabetic';
   }
   ctx.restore();
-  ctx.strokeStyle = '#fde2e2';
-  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#fecaca';
+  ctx.lineWidth = 16;
   ctx.beginPath();
-  ctx.arc(ax + av / 2, ay + av / 2, av / 2 + 2, 0, Math.PI * 2);
+  ctx.arc(ax + av / 2, ay + av / 2, av / 2 + 6, 0, Math.PI * 2);
   ctx.stroke();
 
   const rows = [
