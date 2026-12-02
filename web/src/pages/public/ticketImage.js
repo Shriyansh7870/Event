@@ -80,6 +80,10 @@ function gopuram(ctx, x, b, w, h) {
     ctx.lineTo(x - w1 / 2, y - tierH);
     ctx.closePath();
     ctx.fill();
+    const keep = ctx.fillStyle; // carved ledge at the top of each tier
+    ctx.fillStyle = 'rgba(70,35,5,0.35)';
+    ctx.fillRect(x - w1 / 2 - 3, y - tierH, w1 + 6, 3);
+    ctx.fillStyle = keep;
   }
   const top = b - baseH - tiers * tierH;
   ctx.beginPath();
@@ -105,6 +109,28 @@ function hall(ctx, x0, x1, b, h, gap) {
   ctx.fillRect(x0 - 6, b - h, x1 - x0 + 12, h * 0.22);
   ctx.fillRect(x0, b - h * 0.12, x1 - x0, h * 0.12);
   for (let x = x0; x < x1 - 6; x += gap) ctx.fillRect(x, b - h, gap * 0.45, h);
+}
+
+/** Draws a structure with 3D-style lighting: lit from the left, shadow on the right half. */
+function solid(ctx, x, w, b, draw) {
+  draw();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, b - 400, w, 410);
+  ctx.clip();
+  const shade = ctx.createLinearGradient(x, 0, x + w / 2, 0);
+  shade.addColorStop(0, 'rgba(70,35,5,0.18)');
+  shade.addColorStop(1, 'rgba(70,35,5,0.42)');
+  ctx.fillStyle = shade;
+  draw();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - w / 2, b - 400, w * 0.2, 410);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,236,190,0.35)';
+  draw();
+  ctx.restore();
 }
 
 function drawBackground(ctx, tx, ty, tw, th) {
@@ -172,16 +198,21 @@ function drawBackground(ctx, tx, ty, tw, th) {
   gopuram(ctx, tx + 320, b, 66, 148);
   gopuram(ctx, tx + 540, b, 60, 150);
   domed(ctx, tx + 700, b, 96, 124);
-  ctx.globalAlpha = 0.9; // near layer
+  ctx.globalAlpha = 1; // near layer, lit from the left
+  const ground = ctx.createRadialGradient(tx + tw / 2, b, 10, tx + tw / 2, b, tw * 0.6); // soft shadow on the ground
+  ground.addColorStop(0, 'rgba(90,45,10,0.35)');
+  ground.addColorStop(1, 'rgba(90,45,10,0)');
+  ctx.fillStyle = ground;
+  ctx.fillRect(tx, b - 30, tw, 40);
   ctx.fillStyle = stone;
-  hall(ctx, tx, tx + 150, b, 70, 20);
-  gopuram(ctx, tx + 205, b, 105, 158);
-  hall(ctx, tx + 280, tx + 430, b, 82, 22);
-  domed(ctx, tx + 355, b - 82, 62, 70);
-  gopuram(ctx, tx + 480, b, 78, 132);
-  domed(ctx, tx + 600, b, 116, 124);
-  gopuram(ctx, tx + 718, b, 70, 125);
-  hall(ctx, tx + 758, tx + tw, b, 62, 18);
+  solid(ctx, tx + 75, 150, b, () => hall(ctx, tx, tx + 150, b, 70, 20));
+  solid(ctx, tx + 355, 150, b, () => { hall(ctx, tx + 280, tx + 430, b, 82, 22); domed(ctx, tx + 355, b - 82, 62, 70); });
+  solid(ctx, tx + 600, 116, b, () => domed(ctx, tx + 600, b, 116, 124));
+  solid(ctx, tx + 718, 70, b, () => gopuram(ctx, tx + 718, b, 70, 125));
+  solid(ctx, tx + 480, 78, b, () => gopuram(ctx, tx + 480, b, 78, 132));
+  solid(ctx, tx + 205, 105, b, () => gopuram(ctx, tx + 205, b, 105, 158));
+  solid(ctx, tx + tw - 21, 42, b, () => hall(ctx, tx + 758, tx + tw, b, 62, 18));
+  ctx.fillStyle = stone;
   ctx.fillRect(tx, b - 8, tw, 12); // ground
   ctx.restore();
 
