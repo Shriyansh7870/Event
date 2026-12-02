@@ -224,7 +224,7 @@ function drawBackground(ctx, tx, ty, tw, th, art = {}) {
   const b = ty + th - 128;
   if (art.temples) {
     const h = (art.temples.height * tw) / art.temples.width;
-    fadedImage(ctx, art.temples, tx - tw * 0.125, ty + th - 62 - h * 1.25, tw * 1.25, h * 1.25, { top: 0.35 }); // same aspect, sides cropped by the card
+    fadedImage(ctx, art.temples, tx, ty + th - 58 - h, tw, h, { top: 0.12 }); // full width, original proportions and sky
   } else {
   const stone = ctx.createLinearGradient(0, b - 200, 0, b);
   stone.addColorStop(0, '#d9a75a');
@@ -258,8 +258,8 @@ function drawBackground(ctx, tx, ty, tw, th, art = {}) {
   // Waves: yellow, then red with the safety line on it
   ctx.fillStyle = YELLOW;
   ctx.beginPath();
-  ctx.moveTo(tx, ty + th - 104);
-  ctx.bezierCurveTo(tx + 250, ty + th - 150, tx + 520, ty + th - 62, tx + tw, ty + th - 126);
+  ctx.moveTo(tx, ty + th - 86);
+  ctx.bezierCurveTo(tx + 250, ty + th - 104, tx + 520, ty + th - 62, tx + tw, ty + th - 92);
   ctx.lineTo(tx + tw, ty + th);
   ctx.lineTo(tx, ty + th);
   ctx.closePath();
@@ -270,8 +270,8 @@ function drawBackground(ctx, tx, ty, tw, th, art = {}) {
   wave.addColorStop(1, '#e0352b');
   ctx.fillStyle = wave;
   ctx.beginPath();
-  ctx.moveTo(tx, ty + th - 80);
-  ctx.bezierCurveTo(tx + 260, ty + th - 122, tx + 530, ty + th - 40, tx + tw, ty + th - 102);
+  ctx.moveTo(tx, ty + th - 68);
+  ctx.bezierCurveTo(tx + 260, ty + th - 86, tx + 530, ty + th - 46, tx + tw, ty + th - 76);
   ctx.lineTo(tx + tw, ty + th);
   ctx.lineTo(tx, ty + th);
   ctx.closePath();
@@ -475,7 +475,7 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.fillStyle = '#ffffff';
   ctx.font = font(700, 28);
   ctx.textAlign = 'center';
-  ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, ty + th - 26);
+  ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, ty + th - 20);
   ctx.textAlign = 'left';
   return canvas;
 }
