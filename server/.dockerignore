@@ -1,0 +1,8 @@
+node_modules
+# Secrets must never enter the image
+.env
+.env.*
+keys
+test
+netlify
+*.log

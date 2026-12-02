@@ -1,0 +1,39 @@
+# API_URL and NGINX_LOCAL_RESOLVERS are filled in when the container starts.
+
+# Names in /assets contain a content hash, so they can be cached forever.
+# Everything else (pages, service worker) must be rechecked, or phones keep an old version.
+map $uri $page_cache {
+    default     "no-cache";
+    ~^/assets/  "public, max-age=31536000, immutable";
+}
+
+server {
+    listen 8080;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
+    client_max_body_size 6m;   # bulk Excel uploads are up to 5 MB
+    gzip on;
+    gzip_types text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json;
+
+    location /api {
+        set $api ${API_URL};
+        proxy_pass $api;       # no path here: the full /api/... address is passed on
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # The API trusts this Netlify header for rate limiting. Remove it, or anyone could fake it.
+        proxy_set_header X-Nf-Client-Connection-Ip "";
+        proxy_read_timeout 120s;
+    }
+
+    add_header Cache-Control $page_cache;
+    add_header X-Content-Type-Options nosniff;
+    add_header Referrer-Policy strict-origin-when-cross-origin;
+    add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()";
+
+    location /assets/ { try_files $uri =404; }
+    location = /manifest.webmanifest { types { } default_type application/manifest+json; }
+    # Single-page app: /register, /admin, /pass/... are all index.html.
+    location / { try_files $uri /index.html; }
+}

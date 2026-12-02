@@ -69,5 +69,27 @@ Errors? **Netlify → Logs → Functions → api** shows backend logs (e.g. `MON
 `git push` → Netlify rebuilds website + API automatically. Phones pick up the new version on next open.
 
 ---
+## Alternative: Docker
+```
+Browser -> your HTTPS proxy -> web (nginx) -- /api --> server (Express) -> mongo
+```
+Each part has its own Dockerfile: `web/`, `server/`, `mongo/`. `docker-compose.yml` runs them together.
+
+1. `cp .env.example .env`, then fill it in (the comments explain each value).
+2. `docker compose up -d --build`
+3. Point an HTTPS proxy (Caddy, nginx, ...) at `127.0.0.1:8080`. Phones only allow the camera scanner over HTTPS.
+   The proxy must send the visitor's address in `X-Forwarded-For` (Caddy does this by default).
+4. Update: `git pull && docker compose up -d --build`. Data stays in the `mongo-data` volume.
+   **Never run `docker compose down -v`: it deletes the database.**
+5. Back up the database:
+   ```bash
+   docker compose exec -T mongo sh -c 'mongodump -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db hmsievent --archive --gzip' > backup.gz
+   ```
+6. Restore a backup (replaces the current data):
+   ```bash
+   docker compose exec -T mongo sh -c 'mongorestore -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < backup.gz
+   ```
+
+---
 *Alternative:* `render.yaml` can run the API on Render instead (long-running server). Then change the `/api/*`
 redirect in `netlify.toml` to `https://<your-render-app>.onrender.com/api/:splat` and remove the `functions` line.

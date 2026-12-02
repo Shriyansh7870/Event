@@ -1,0 +1,53 @@
+# Runs everything: docker compose up -d --build     Settings come from .env (see .env.example).
+name: hmsi-event
+
+services:
+  mongo:
+    build: ./mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set it in .env}
+      MONGO_APP_DB: hmsievent
+      MONGO_APP_USER: hmsi
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set it in .env}
+    volumes:
+      - mongo-data:/data/db
+    # No ports: only the other containers can reach the database.
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://hmsi:${MONGO_APP_PASSWORD}@mongo:27017/hmsievent}
+      QR_PRIVATE_JWK: ${QR_PRIVATE_JWK:?set it in .env}
+      JWT_SECRET: ${JWT_SECRET:?set it in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set it in .env}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      # Proxies in front of the API: your HTTPS proxy + nginx in the web container.
+      TRUST_PROXY: ${TRUST_PROXY:-2}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      TRANSPORT_ROUTES: ${TRANSPORT_ROUTES:-}
+      DESIGNATIONS: ${DESIGNATIONS:-}
+      COORDINATORS: ${COORDINATORS:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_TEMPLATE: ${WHATSAPP_TEMPLATE:-}
+      WHATSAPP_CANCEL_TEMPLATE: ${WHATSAPP_CANCEL_TEMPLATE:-}
+      WHATSAPP_TEMPLATE_LANG: ${WHATSAPP_TEMPLATE_LANG:-en}
+      WHATSAPP_COUNTRY_CODE: ${WHATSAPP_COUNTRY_CODE:-91}
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+
+volumes:
+  mongo-data:
