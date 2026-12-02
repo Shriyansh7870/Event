@@ -95,7 +95,6 @@ export default function Landing() {
       )}
 
       <div className="carnival-marquee mb-8 text-center px-5 py-7 sm:py-10">
-        <p className="text-xs uppercase tracking-[.3em] text-amber-200">HMSI</p>
         <ClientArtwork />
       </div>
       {/* Hero */}
@@ -111,7 +110,7 @@ export default function Landing() {
             </span>
           </h1>
           <p className="mx-auto mt-5 max-w-lg text-lg leading-relaxed text-ink-600 lg:mx-0">
-            {t(`Join us on ${EVENT.dateLong} at ${EVENT.venue}. Register yourself and up to 5 family members, and keep your QR passes ready for entry.`)}
+            {t(`Join us on ${EVENT.dateLong} at ${EVENT.venueFull}. Register yourself and up to 5 family members, and keep your QR passes ready for entry.`)}
           </p>
 
           <div className="mx-auto mt-8 flex max-w-sm flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center lg:justify-start">

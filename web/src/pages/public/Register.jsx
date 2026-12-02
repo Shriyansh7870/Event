@@ -567,7 +567,7 @@ export default function Register() {
         {/* Left: event and progress */}
         <aside className="bg-[radial-gradient(120%_70%_at_0%_0%,#234f7a,#0b2340_55%,#081b34)] px-6 py-7 text-white sm:px-8 lg:py-10">
           <div className="lg:sticky lg:top-24">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-200/90">{EVENT.date} · {EVENT.venue}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-200/90">{EVENT.date}</p>
             <p className="mt-2 font-serif text-2xl font-bold leading-tight text-amber-100">HMSI <span className="text-red-400">Foundation Day</span> 2026</p>
             <h1 className="mt-6 text-xl font-bold leading-snug">{t('Associate registration')}</h1>
             <p className="mt-1.5 text-sm leading-relaxed text-white/70">{t('Takes about 2 minutes. You and each family member get a QR pass once approved.')}</p>
