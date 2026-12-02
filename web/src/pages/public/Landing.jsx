@@ -58,7 +58,7 @@ function TicketPreview() {
         </div>
         <div className="grid place-items-center px-6 pt-5 pb-4">
           <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-100">
-            <QRCodeSVG value="Honda Foundation Day 2026 — register once, walk in." size={168} level="M" fgColor="#0f172a" />
+            <QRCodeSVG value="HMSI Foundation Day 2026 — register once, walk in." size={168} level="M" fgColor="#0f172a" />
           </div>
         </div>
         <div className="flex items-center gap-3 border-t border-slate-100 px-5 py-4">
@@ -106,7 +106,7 @@ export default function Landing() {
             <ShieldCheck className="size-3.5" /> {t('Secure, signed entry passes')}
           </span>
           <h1 className="mt-5 text-[2.5rem] leading-[1.05] font-extrabold tracking-tight text-ink-900 sm:text-5xl lg:text-6xl">
-            {lang === 'kn' ? 'ಹೋಂಡಾ' : 'Honda'}{' '}
+            HMSI{' '}
             <span className="bg-gradient-to-r from-brand-600 to-brand-500 bg-clip-text text-transparent">
               {lang === 'kn' ? 'ಫೌಂಡೇಶನ್ ಡೇ 2026' : 'Foundation Day 2026'}
             </span>

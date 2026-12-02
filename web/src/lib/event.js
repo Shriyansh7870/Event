@@ -1,6 +1,6 @@
 // Event details shown across the site. Change them here.
 export const EVENT = {
-  name: 'Honda Foundation Day 2026',
+  name: 'HMSI Foundation Day 2026',
   date: '13th Dec-2026',
   dateLong: 'Sunday, 13th Dec-2026',
   venue: 'HMSI',
