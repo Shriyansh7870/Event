@@ -6,10 +6,10 @@ services:
     build: ./mongo
     restart: unless-stopped
     environment:
-      MONGO_INITDB_ROOT_USERNAME: root
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set it in .env}
-      MONGO_APP_DB: hmsievent
-      MONGO_APP_USER: hmsi
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-root}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?set it in .env}
+      MONGO_APP_DB: ${MONGO_APP_DB:-hmsievent}
+      MONGO_APP_USER: ${MONGO_APP_USER:-hmsi}
       MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set it in .env}
     volumes:
       - mongo-data:/data/db
@@ -22,7 +22,7 @@ services:
       mongo:
         condition: service_healthy
     environment:
-      MONGODB_URI: ${MONGODB_URI:-mongodb://hmsi:${MONGO_APP_PASSWORD}@mongo:27017/hmsievent}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://${MONGO_APP_USER:-hmsi}:${MONGO_APP_PASSWORD}@mongo:27017/${MONGO_APP_DB:-hmsievent}}
       QR_PRIVATE_JWK: ${QR_PRIVATE_JWK:?set it in .env}
       JWT_SECRET: ${JWT_SECRET:?set it in .env}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
@@ -44,6 +44,8 @@ services:
   web:
     build: ./web
     restart: unless-stopped
+    environment:
+      API_URL: http://server:4000
     depends_on:
       - server
     ports:

@@ -83,11 +83,11 @@ Each part has its own Dockerfile: `web/`, `server/`, `mongo/`. `docker-compose.y
    **Never run `docker compose down -v`: it deletes the database.**
 5. Back up the database:
    ```bash
-   docker compose exec -T mongo sh -c 'mongodump -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db hmsievent --archive --gzip' > backup.gz
+   docker compose exec -T mongo sh -c 'mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --db "$MONGO_APP_DB" --archive --gzip' > backup.gz
    ```
 6. Restore a backup (replaces the current data):
    ```bash
-   docker compose exec -T mongo sh -c 'mongorestore -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < backup.gz
+   docker compose exec -T mongo sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < backup.gz
    ```
 
 ---

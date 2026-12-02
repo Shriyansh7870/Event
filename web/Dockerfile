@@ -7,8 +7,9 @@ COPY . .
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
-# Address of the API. LOCAL_RESOLVERS lets nginx find the API again after it restarts with a new IP.
-ENV API_URL=http://server:4000 NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+# Address of the API: a fixed public URL, because the hosting panel renames containers on every redeploy.
+# docker-compose.yml overrides it with the private address. LOCAL_RESOLVERS lets nginx find the API again after it restarts with a new IP.
+ENV API_URL=https://event-honda-server.apps.blueraiz.com NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY docker/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /web/dist /usr/share/nginx/html
 EXPOSE 8080

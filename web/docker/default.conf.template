@@ -13,15 +13,28 @@ server {
     root /usr/share/nginx/html;
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
 
+    # The proxy in front of this container reports the visitor's address (last entry of X-Forwarded-For).
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    real_ip_header X-Forwarded-For;
+
+    set $api "${API_URL}";
+    if ($api ~ ^(.+?)/+$) { set $api $1; }   # a slash at the end would drop the /api/... path
+
     client_max_body_size 6m;   # bulk Excel uploads are up to 5 MB
     gzip on;
     gzip_types text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json;
 
     location /api {
-        set $api ${API_URL};
         proxy_pass $api;       # no path here: the full /api/... address is passed on
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # API_URL may be a public https address: send its own hostname, or the main proxy routes the request back here.
+        proxy_set_header Host $proxy_host;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_set_header X-Forwarded-For $remote_addr;
         # The API trusts this Netlify header for rate limiting. Remove it, or anyone could fake it.
         proxy_set_header X-Nf-Client-Connection-Ip "";
         proxy_read_timeout 120s;
