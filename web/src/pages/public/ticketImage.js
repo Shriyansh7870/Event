@@ -113,10 +113,10 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.beginPath(); ctx.arc(tx + tw, ty + headH, 26, 0, Math.PI * 2); ctx.fill();
 
   // Layout, top to bottom: QR, divider, photo + details, pass code, safety strip.
-  const qrSize = 620;
+  const qrSize = 520;
   const qy = ty + headH + 60;
   const dy = qy + qrSize + 50;
-  const av = 210;
+  const av = 290;
   const ay = dy + 45;
 
   // Attendee: photo + Emp ID / Name / Relationship
@@ -158,16 +158,15 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
     ['NAME', user.fullName || ''],
     ...(isFamily ? [['RELATIONSHIP', relationLabel(user.relation)]] : []),
   ];
-  const lx = ax + av + 36;
-  ctx.font = font(600, 22);
-  const vx = lx + Math.max(...rows.map(([label]) => ctx.measureText(label).width)) + 28;
-  const vMax = tx + tw - 56 - vx;
-  const rowGap = isFamily ? 58 : 76;
-  let ry = ay + av / 2 - ((rows.length - 1) * rowGap) / 2 + 12; // vertically centred on the photo
+  const lx = ax + av + 40;
+  const vx = lx;
+  const vMax = tx + tw - 40 - vx;
+  const rowGap = isFamily ? 84 : 100;
+  let ry = ay + av / 2 - ((rows.length - 1) * rowGap) / 2 + 6; // value baselines, vertically centred on the photo
   for (const [label, value] of rows) {
     ctx.fillStyle = '#94a3b8';
-    ctx.font = font(600, 22);
-    ctx.fillText(label, lx, ry);
+    ctx.font = font(600, 20);
+    ctx.fillText(label, lx, ry - 40);
     ctx.fillStyle = C.ink900;
     let size = label === 'EMP ID' ? 38 : 36;
     const fam = label === 'EMP ID' ? mono : undefined;
