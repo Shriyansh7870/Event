@@ -113,10 +113,10 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.beginPath(); ctx.arc(tx + tw, ty + headH, 26, 0, Math.PI * 2); ctx.fill();
 
   // Layout, top to bottom: QR, divider, photo + details, pass code, safety strip.
-  const qrSize = 520;
+  const qrSize = 440;
   const qy = ty + headH + 60;
   const dy = qy + qrSize + 50;
-  const av = 290;
+  const av = 340;
   const ay = dy + 45;
 
   // Attendee: photo + Emp ID / Name / Relationship

@@ -16,7 +16,7 @@ function useQrSize() {
   const calc = () => {
     if (typeof window === 'undefined') return 260;
     // Card has ~2.5rem horizontal chrome + page gutter; keep a healthy minimum for scanners.
-    return Math.round(Math.max(220, Math.min(270, window.innerWidth - 140)));
+    return Math.round(Math.max(190, Math.min(230, window.innerWidth - 160)));
   };
   const [size, setSize] = useState(calc);
   useEffect(() => {
@@ -284,10 +284,10 @@ export default function Pass() {
 
         <div className="mx-5 border-t-2 border-dashed border-slate-200" />
 
-        <div className="flex items-center gap-4 px-5 pt-5 pb-4">
+        <div className="flex flex-col items-center gap-3 px-5 pt-5 pb-4 min-[400px]:flex-row min-[400px]:gap-4">
           {user.photo
-            ? <img src={user.photo} alt={user.fullName} className="size-32 shrink-0 rounded-full object-cover ring-4 ring-brand-50 shadow-sm" />
-            : <Avatar name={user.fullName} size="size-32 shrink-0 text-3xl ring-4! ring-brand-50!" />}
+            ? <img src={user.photo} alt={user.fullName} className="size-40 shrink-0 rounded-full object-cover ring-4 ring-brand-50 shadow-sm" />
+            : <Avatar name={user.fullName} size="size-40 shrink-0 text-4xl ring-4! ring-brand-50!" />}
           <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400 self-center">{t('Emp ID')}</dt>
             <dd className="font-mono font-bold text-ink-900">{pass.user.employeeCode || '—'}</dd>
