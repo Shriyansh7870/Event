@@ -22,7 +22,7 @@ export const KN = {
 
   // landing
   'Secure, signed entry passes': 'ಸುರಕ್ಷಿತ, ಸಹಿ ಮಾಡಿದ ಪ್ರವೇಶ ಪಾಸ್‌ಗಳು',
-  'Join us on Sunday, 13 December 2026 at HMSI. Register yourself and up to 5 family members, and keep your QR passes ready for entry.':
+  'Join us on Sunday, 13th Dec-2026 at HMSI. Register yourself and up to 5 family members, and keep your QR passes ready for entry.':
     '13 ಡಿಸೆಂಬರ್ 2026, ಭಾನುವಾರ HMSI ನಲ್ಲಿ ನಮ್ಮೊಂದಿಗೆ ಸೇರಿ. ನಿಮ್ಮನ್ನು ಮತ್ತು 5 ಕುಟುಂಬ ಸದಸ್ಯರವರೆಗೆ ನೋಂದಾಯಿಸಿ, ಪ್ರವೇಶಕ್ಕಾಗಿ ನಿಮ್ಮ QR ಪಾಸ್‌ಗಳನ್ನು ಸಿದ್ಧವಾಗಿಡಿ.',
   'Register now': 'ಈಗ ನೋಂದಾಯಿಸಿ',
   'Open my pass': 'ನನ್ನ ಪಾಸ್ ತೆರೆಯಿರಿ',
