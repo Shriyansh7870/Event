@@ -95,7 +95,7 @@ export default function Landing() {
       )}
 
       <div className="carnival-marquee mb-8 text-center px-5 py-7 sm:py-10">
-        <p className="text-xs uppercase tracking-[.3em] text-amber-200">Honda Motorcycle &amp; Scooter India</p>
+        <p className="text-xs uppercase tracking-[.3em] text-amber-200">HMSI</p>
         <ClientArtwork />
         <p className="mt-4 text-xs uppercase tracking-widest text-white/70">Event technology &amp; registration by TechfluenceX</p>
       </div>

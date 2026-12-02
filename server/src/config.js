@@ -14,7 +14,7 @@ export const config = {
   adminUsername: (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
   // Fixed on purpose: an old EVENT_NAME left on a host must not put the wrong name on passes.
-  eventName: 'Honda Foundation Day 2026',
+  eventName: 'HMSI Foundation Day 2026',
   corsOrigin: (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean),
   trustProxy: (process.env.TRUST_PROXY || '').trim(),
   seedDemo: int(process.env.SEED_DEMO, 0),

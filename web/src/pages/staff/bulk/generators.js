@@ -3,7 +3,7 @@
 import { loadJsPdf, loadJsZip, loadQrcode, loadXlsx } from './libs.js';
 import { safeName } from './parse.js';
 
-export const BRAND = 'Honda Foundation Day 2026';
+export const BRAND = 'HMSI Foundation Day 2026';
 const YIELD_EVERY = 25;
 const tick = () => new Promise((r) => setTimeout(r));
 const abortError = () => new DOMException('Cancelled', 'AbortError');

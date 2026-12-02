@@ -74,7 +74,7 @@ Response `200` (shortened):
 ```json
 {
   "serverTime": 1795541243438,
-  "eventName": "Honda Foundation Day 2026",
+  "eventName": "HMSI Foundation Day 2026",
   "publicKey": {
     "kid": "rloTVvmW",
     "jwk": { "kty": "EC", "crv": "P-256", "x": "...", "y": "...", "kid": "rloTVvmW", "alg": "ES256", "use": "sig" }

@@ -50,7 +50,7 @@ body {
   body { background: white; }
 }
 
-/* Honda Foundation Day 2026: warm carnival paper, red accents and a navy marquee. */
+/* HMSI Foundation Day 2026: warm carnival paper, red accents and a navy marquee. */
 .carnival-page { background: radial-gradient(ellipse at top, #fff0d0 0, #fffbf4 45%, #f8fafc 85%); }
 .carnival-marquee { position: relative; overflow: hidden; border-radius: 1.75rem; background: radial-gradient(ellipse at 50% 0, #234f7a, #081b34 75%); border: 3px solid #e8b95e; box-shadow: 0 14px 35px #10264222, inset 0 0 0 5px #102642, inset 0 0 0 6px #a77b36; }
 .carnival-marquee::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 8px; background: repeating-linear-gradient(90deg, #ffebae 0 5px, transparent 5px 23px); filter: drop-shadow(0 1px 4px #ffbf40); }

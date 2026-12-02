@@ -69,7 +69,7 @@ test('whatsapp sending, full user list and pass links', async () => {
     const sent = JSON.parse(calls[1].init.body);
     assert.equal(sent.to, '919876543210');
     assert.equal(sent.template.components[0].parameters[0].image.id, 'media1');
-    assert.deepEqual(sent.template.components[1].parameters.map((p) => p.text).slice(0, 5), ['Asha Rao', 'Honda Foundation Day 2026', reg.user.code, '9876543210', '2 (1 adult, 1 child)']);
+    assert.deepEqual(sent.template.components[1].parameters.map((p) => p.text).slice(0, 5), ['Asha Rao', 'HMSI Foundation Day 2026', reg.user.code, '9876543210', '2 (1 adult, 1 child)']);
     assert.ok((await req('/admin/users?search=Asha', { token })).body.items.find((u) => u.id === reg.user.id).whatsappSentAt);
 
     fail = true;
