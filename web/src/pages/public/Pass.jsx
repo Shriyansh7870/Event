@@ -221,18 +221,35 @@ export default function Pass() {
         </nav>
       )}
 
-      {/* Ticket */}
+      {/* Ticket: same design as the downloaded pass image (ticketImage.js) */}
       <article
         aria-label={`Entry pass for ${user.fullName}`}
-        className="relative mx-auto overflow-hidden rounded-[1.75rem] bg-white shadow-[var(--shadow-card)] ring-1 ring-slate-900/5 animate-fade-up print:shadow-none print:ring-slate-300 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]"
+        className="relative mx-auto overflow-hidden rounded-[1.75rem] bg-[linear-gradient(180deg,#fffbf2_0%,#fdf3dc_55%,#f8e2b5_100%)] shadow-[var(--shadow-card)] ring-1 ring-amber-900/10 animate-fade-up print:shadow-none [print-color-adjust:exact] [-webkit-print-color-adjust:exact]"
       >
-        <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-6 pt-5 pb-6 text-white">
-          <div aria-hidden className="absolute -right-10 -top-12 size-40 rounded-full bg-white/10" />
-          <div aria-hidden className="absolute -right-2 top-10 size-20 rounded-full bg-white/5" />
-          <h1 className="relative text-center text-lg font-extrabold leading-tight tracking-tight">{EVENT.passTitle}</h1>
-          <p className="relative mt-1 text-center text-2xl font-extrabold text-brand-100">{EVENT.passDate}</p>
-          <p className="relative mt-1 text-center text-xs font-bold uppercase tracking-[0.2em] text-white/80">{t('Entry pass')}</p>
-          <div className="relative mt-3 flex justify-center">
+        {/* Background decoration: swooshes, confetti, palace */}
+        <svg aria-hidden viewBox="0 0 360 175" className="pointer-events-none absolute left-0 top-0 w-[45%]">
+          <path d="M0 175 Q30 30 360 0 L250 0 Q20 20 0 120 Z" fill="#f5c518" />
+          <path d="M0 125 Q18 18 255 0 L150 0 Q8 10 0 70 Z" fill="#c92127" />
+        </svg>
+        <svg aria-hidden viewBox="0 0 800 330" className="pointer-events-none absolute inset-x-0 top-0 w-full">
+          {[[30, 235, '#c92127', 23], [34, 305, '#f5c518', 69], [762, 150, '#f97316', 115], [730, 48, '#c92127', 46], [770, 300, '#f5c518', 143],
+            [520, 34, '#f5c518', 57], [630, 26, '#c92127', 126], [410, 22, '#f97316', 17], [774, 225, '#c92127', 92]].map(([x, y, c, r]) => (
+            <path key={`${x}-${y}`} d="M0 -9 L8.1 5.4 L-8.1 5.4 Z" fill={c} transform={`translate(${x} ${y}) rotate(${r})`} />
+          ))}
+        </svg>
+        <img aria-hidden src="/branding/pass-palace.png" alt="" className="pointer-events-none absolute right-[1%] top-[5.5rem] w-[24%] opacity-85 [mask-image:linear-gradient(to_right,transparent,black_35%)]" />
+
+        <header className="relative px-6 pt-8 pb-2 text-center">
+          <h1 className="text-lg font-extrabold leading-tight tracking-tight text-stone-900 sm:text-xl">{EVENT.passTitle}</h1>
+          <p className="mt-1 text-2xl font-extrabold text-brand-600 sm:text-3xl">{EVENT.passDate}</p>
+          <div className="mt-3 flex items-center justify-center">
+            <span className="bg-[linear-gradient(90deg,#c92127,#e2381f_75%,#f97316)] px-10 py-1.5 text-sm font-extrabold uppercase tracking-[0.12em] text-white [clip-path:polygon(14px_0,100%_0,calc(100%-14px)_100%,0_100%)]">
+              {t('Entry pass')}
+            </span>
+            <span aria-hidden className="ml-1 h-[30px] w-2.5 -skew-x-[25deg] bg-orange-500" />
+            <span aria-hidden className="ml-1 h-[30px] w-2.5 -skew-x-[25deg] bg-brand-600" />
+          </div>
+          <div className="mt-3 flex justify-center">
             {cancelled ? (
               <Badge tone="danger">{t('Cancelled')}</Badge>
             ) : rejected ? (
@@ -242,20 +259,14 @@ export default function Pass() {
             ) : checkedIn ? (
               <Badge tone="success"><CheckCircle2 className="size-3.5" /> {t('Checked in')}</Badge>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white ring-1 ring-white/20">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-semibold text-success-600 ring-1 ring-success-500/30">
                 <span className="size-1.5 rounded-full bg-success-500" /> {t('Valid for entry')}
               </span>
             )}
           </div>
         </header>
 
-        {/* Perforation */}
-        <div aria-hidden className="relative h-0">
-          <div className="absolute -left-3.5 -top-3.5 size-7 rounded-full bg-slate-50 ring-1 ring-inset ring-slate-900/5 print:bg-white" />
-          <div className="absolute -right-3.5 -top-3.5 size-7 rounded-full bg-slate-50 ring-1 ring-inset ring-slate-900/5 print:bg-white" />
-        </div>
-
-        <div className="px-5 pt-6 pb-5">
+        <div className="relative px-5 pt-4 pb-5">
           {!qrToken ? (
             <div role="status" className="mx-auto flex flex-col items-center justify-center gap-3 rounded-2xl bg-warn-50 p-6 text-center ring-1 ring-warn-500/20" style={{ minHeight: qrSize }}>
               <Hourglass className={cx('size-12 text-warn-600', pendingApproval && 'animate-pulse')} />
@@ -267,7 +278,7 @@ export default function Pass() {
               </p>
             </div>
           ) : (
-          <div className="mx-auto w-fit rounded-2xl bg-white p-4 ring-1 ring-slate-200 animate-pop">
+          <div className="mx-auto w-fit rounded-2xl bg-white p-4 shadow-[0_6px_24px_rgba(120,70,20,0.18)] animate-pop">
             <QRCodeSVG
               value={qrToken}
               size={qrSize}
@@ -282,34 +293,51 @@ export default function Pass() {
           )}
         </div>
 
-        <div className="mx-5 border-t-2 border-dashed border-slate-200" />
+        <div className="relative mx-5 border-t-2 border-dashed border-[#e8cf9c]" />
 
-        <div className="flex flex-col items-center gap-3 px-5 pt-5 pb-4 min-[400px]:flex-row min-[400px]:gap-4">
-          {user.photo
-            ? <img src={user.photo} alt={user.fullName} className="size-40 shrink-0 rounded-full object-cover ring-8 ring-brand-100 shadow-sm" />
-            : <Avatar name={user.fullName} size="size-40 shrink-0 text-4xl ring-8! ring-brand-100!" />}
-          <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400 self-center">{t('Emp ID')}</dt>
-            <dd className="font-mono font-bold text-ink-900">{pass.user.employeeCode || '—'}</dd>
-            <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400 self-center">{t('Name')}</dt>
-            <dd className="truncate font-bold text-ink-900">{user.fullName}</dd>
-            {isFamily && <>
-              <dt className="text-xs font-semibold uppercase tracking-wider text-ink-400 self-center">{t('Relationship')}</dt>
-              <dd className="font-bold capitalize text-ink-900">{t(user.relation ? user.relation[0].toUpperCase() + user.relation.slice(1) : 'Family member')}</dd>
-            </>}
+        <div className="relative flex flex-col items-center gap-4 px-5 pt-5 pb-3 min-[400px]:flex-row">
+          <div className="shrink-0 rounded-full p-1 ring-[3px] ring-brand-600">
+            {user.photo
+              ? <img src={user.photo} alt={user.fullName} className="size-36 rounded-full object-cover ring-[6px] ring-white sm:size-40" />
+              : <Avatar name={user.fullName} size="size-36 sm:size-40 text-4xl ring-[6px]! ring-white!" />}
+          </div>
+          <dl className="min-w-0 flex-1 space-y-2.5 text-center min-[400px]:text-left">
+            <div>
+              <dt className="text-[11px] font-bold uppercase tracking-wider text-[#9a6b2f]">{t('Emp ID')}</dt>
+              <dd className="font-mono text-xl font-bold text-ink-900">{pass.user.employeeCode || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] font-bold uppercase tracking-wider text-[#9a6b2f]">{t('Name')}</dt>
+              <dd className="break-words text-lg font-bold leading-snug text-ink-900">{user.fullName}</dd>
+            </div>
+            {isFamily && (
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-[#9a6b2f]">{t('Relationship')}</dt>
+                <dd className="text-lg font-bold capitalize text-ink-900">{t(user.relation ? user.relation[0].toUpperCase() + user.relation.slice(1) : 'Family member')}</dd>
+              </div>
+            )}
           </dl>
         </div>
 
-        <div className="px-5 pb-5 text-center">
-          <p className="font-mono text-xl font-bold tracking-[0.12em] text-ink-900 select-all">{user.code}</p>
-          <p className="text-xs text-ink-500">{t(qrToken ? "Show this code if the QR can't be scanned" : 'Registration number')}</p>
+        <div className="relative px-5 pb-2 text-center">
+          <p className="font-mono text-2xl font-bold tracking-[0.12em] text-ink-900 select-all">{user.code}</p>
+          <p className="text-xs font-semibold text-[#7c5a2e]">{t(qrToken ? "Show this code if the QR can't be scanned" : 'Registration number')}</p>
         </div>
 
-        <p className="mx-5 mb-5 flex items-center justify-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700">
-          <ShieldCheck className="size-4" /> {t('Safety First')} <span aria-hidden className="text-brand-300">|</span> {t('Wear Your Safety Gear')}
+        {/* Temple skyline, waves and the safety line */}
+        <div aria-hidden className="relative mt-2">
+          <img src="/branding/pass-temples.jpg" alt="" className="block w-full [mask-image:linear-gradient(to_bottom,transparent,black_12%)]" />
+          <svg viewBox="0 0 800 92" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[22px] w-full">
+            <path d="M0 6 C250 -12 520 30 800 0 L800 92 L0 92 Z" fill="#f5c518" />
+            <path d="M0 24 C260 6 530 46 800 16 L800 92 L0 92 Z" fill="url(#passWave)" />
+            <defs><linearGradient id="passWave" x1="0" x2="1"><stop offset="0" stopColor="#a3161b" /><stop offset="0.5" stopColor="#c92127" /><stop offset="1" stopColor="#e0352b" /></linearGradient></defs>
+          </svg>
+        </div>
+        <p className="relative -mt-px flex items-center justify-center gap-2 bg-[linear-gradient(90deg,#a3161b,#c92127_50%,#e0352b)] px-3 pt-1 pb-3 text-sm font-bold text-white">
+          <ShieldCheck className="size-4" /> {t('Safety First')} <span aria-hidden className="text-white/60">|</span> {t('Wear Your Safety Gear')}
         </p>
         {checkedIn && user.checkedInAt && (
-          <div className="flex items-center gap-2 border-t border-slate-100 bg-success-50 px-5 py-3 text-sm text-success-600">
+          <div className="relative flex items-center gap-2 bg-success-50 px-5 py-3 text-sm text-success-600">
             <CheckCircle2 className="size-4" /> Checked in {formatDate(user.checkedInAt)}
           </div>
         )}
