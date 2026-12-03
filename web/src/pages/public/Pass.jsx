@@ -326,7 +326,8 @@ export default function Pass() {
 
         {/* Temple skyline, waves and the safety line */}
         <div aria-hidden className="relative mt-2">
-          <img src="/branding/pass-temples.jpg" alt="" className="block w-full [mask-image:linear-gradient(to_bottom,transparent,black_12%)]" />
+          <img src="/branding/pass-hampi.jpg" alt="" className="block w-full [mask-image:linear-gradient(to_bottom,transparent,black_32%)]" />
+          <span className="absolute bottom-6 right-3 text-[9px] font-medium text-white/85 [text-shadow:0_0_3px_rgba(0,0,0,0.6)]">Photo: Jean-Pierre Dalbéra · CC BY 2.0</span>
           <svg viewBox="0 0 800 92" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[22px] w-full">
             <path d="M0 6 C250 -12 520 30 800 0 L800 92 L0 92 Z" fill="#f5c518" />
             <path d="M0 24 C260 6 530 46 800 16 L800 92 L0 92 Z" fill="url(#passWave)" />

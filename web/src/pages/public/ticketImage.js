@@ -3,7 +3,7 @@ import { loadSrc } from '../../lib/image.js';
 import { EVENT } from '../../lib/event.js';
 
 const W = 900;
-const H = 1720;
+const H = 1920;
 export const TICKET_W = W;
 export const TICKET_H = H;
 const C = {
@@ -44,9 +44,11 @@ const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 // A text-free artwork at /branding/pass-bg.png (900×1720) replaces the drawn background when present.
 let bgImage; // Promise<HTMLImageElement|null>, loaded once (bulk downloads draw thousands of passes)
 const loadBackground = () => (bgImage ??= loadSrc('/branding/pass-bg.png').catch(() => null));
-// Artwork pieces taken from the design template (no text): temple skyline strip and palace.
+// Artwork: real photo of the Hampi Stone Chariot (Vittala Temple) and the palace from the design template.
+// Photo: Jean-Pierre Dalbéra, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0), via Wikimedia Commons; credited on the pass.
+export const PHOTO_CREDIT = 'Photo: Jean-Pierre Dalbéra · CC BY 2.0';
 let artPieces; // Promise<{ temples, palace }>
-const loadArt = () => (artPieces ??= Promise.all(['/branding/pass-temples.jpg', '/branding/pass-palace.png'].map((u) => loadSrc(u).catch(() => null)))
+const loadArt = () => (artPieces ??= Promise.all(['/branding/pass-hampi.jpg', '/branding/pass-palace.png'].map((u) => loadSrc(u).catch(() => null)))
   .then(([temples, palace]) => ({ temples, palace })));
 
 /** Draws an image with its edges faded into the background (top/left/right/bottom fade widths as fractions). */
@@ -223,8 +225,15 @@ function drawBackground(ctx, tx, ty, tw, th, art = {}) {
   // Heritage skyline along the bottom: template artwork, else drawn
   const b = ty + th - 128;
   if (art.temples) {
+    // Hampi photo across the full width, original proportions; the sky fades into the cream paper.
     const h = (art.temples.height * tw) / art.temples.width;
-    fadedImage(ctx, art.temples, tx, ty + th - 58 - h, tw, h, { top: 0.12 }); // full width, original proportions and sky
+    const top = ty + th - 72 - h;
+    fadedImage(ctx, art.temples, tx, top, tw, h, { top: 0.32 });
+    const warm = ctx.createLinearGradient(0, top, 0, top + h * 0.5); // warm the blue sky towards the paper colour
+    warm.addColorStop(0, 'rgba(253,243,220,0.9)');
+    warm.addColorStop(1, 'rgba(253,243,220,0)');
+    ctx.fillStyle = warm;
+    ctx.fillRect(tx, top, tw, h * 0.5);
   } else {
   const stone = ctx.createLinearGradient(0, b - 200, 0, b);
   stone.addColorStop(0, '#d9a75a');
@@ -476,6 +485,15 @@ export async function drawTicket({ qrCanvas, user, employeeCode, canvas = docume
   ctx.font = font(700, 28);
   ctx.textAlign = 'center';
   ctx.fillText('Safety First  |  Wear Your Safety Gear', W / 2, ty + th - 20);
+  if (!full) { // photo credit required by the licence
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = font(500, 14);
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(PHOTO_CREDIT, tx + tw - 22, ty + th - 98);
+    ctx.shadowBlur = 0;
+  }
   ctx.textAlign = 'left';
   return canvas;
 }
