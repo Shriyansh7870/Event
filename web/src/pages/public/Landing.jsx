@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowRight, ClipboardList, QrCode, ScanLine, ShieldCheck, WifiOff, Search, ChevronRight } from 'lucide-react';
+import { ArrowRight, ClipboardList, QrCode, ScanLine, ShieldCheck, WifiOff, ChevronRight } from 'lucide-react';
 import { Button, Avatar, Badge } from '../../components/ui.jsx';
 import { passStore } from '../../lib/passStore.js';
 import { ClientArtwork } from '../../components/Branding.jsx';
@@ -123,9 +123,11 @@ export default function Landing() {
                 {t('Register now')} <ArrowRight className="size-4" />
               </Button>
             )}
-            <Button to={saved ? '/register' : '/find-pass'} variant="secondary" size="lg" icon={saved ? ClipboardList : Search}>
-              {t(saved ? 'Register someone else' : 'Already registered? Find my pass')}
-            </Button>
+            {saved && (
+              <Button to="/register" variant="secondary" size="lg" icon={ClipboardList}>
+                {t('Register someone else')}
+              </Button>
+            )}
           </div>
 
           <ul className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-ink-500 lg:justify-start">
