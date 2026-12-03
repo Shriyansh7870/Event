@@ -4,7 +4,7 @@ import { HttpError } from '../lib/errors.js';
 import { generateCode } from '../lib/code.js';
 import { validateRegistration, validateEmployeeRegistration, normalizeEmail, normalizePhone } from '../lib/validate.js';
 import { toPublicUser } from '../lib/serialize.js';
-import { ensureFamily, familyPasses, issuePass } from '../lib/family.js';
+import { ensureFamily, familyPasses, issuePass, passEmployeeCode } from '../lib/family.js';
 import { firstCheckinFor } from '../lib/checkins.js';
 import { verifyPass, getKid, getPublicJwk } from '../keys.js';
 import { EMPLOYEE_CODE_RE } from '../lib/validate.js';
@@ -128,7 +128,8 @@ router.post('/pass/open', lookupLimiter, async (req, res) => {
   const user = payload ? await User.findById(payload.sub, { photo: 0 }).lean() : null;
   if (!user) throw new HttpError(404, 'This pass link is not valid');
   const { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation } = toPublicUser(user, await firstCheckinFor(user._id));
-  res.json({ user: { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation }, qrToken });
+  const employeeCode = await passEmployeeCode(user); // printed on the pass, so the link holder already sees it
+  res.json({ user: { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation, employeeCode }, qrToken });
 });
 
 export default router;

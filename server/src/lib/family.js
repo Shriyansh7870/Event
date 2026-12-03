@@ -40,9 +40,19 @@ export const issuePass = (u) => (!u.approval || u.approval.status === 'approved'
 
 /** [{ user, qrToken }] for everyone linked to this main registrant. */
 export async function familyPasses(primaryId) {
-  const users = await User.find({ primaryId }).sort({ memberKey: 1 }).lean();
+  const [users, primary] = await Promise.all([
+    User.find({ primaryId }).sort({ memberKey: 1 }).lean(),
+    User.findById(primaryId, { employeeCode: 1 }).lean(),
+  ]);
   const firsts = await firstCheckinMap(users.map((u) => u._id));
-  return Promise.all(users.map(async (u) => ({ user: toPublicUser(u, firsts.get(String(u._id))), qrToken: await issuePass(u) })));
+  const employeeCode = primary?.employeeCode || null; // guests' passes show the associate's Employee ID
+  return Promise.all(users.map(async (u) => ({ user: { ...toPublicUser(u, firsts.get(String(u._id))), employeeCode: u.employeeCode || employeeCode }, qrToken: await issuePass(u) })));
+}
+
+/** The Employee ID printed on a pass: the person's own, or for a guest, their main registrant's. */
+export async function passEmployeeCode(u) {
+  if (u.employeeCode || !u.primaryId) return u.employeeCode || null;
+  return (await User.findById(u.primaryId, { employeeCode: 1 }).lean())?.employeeCode || null;
 }
 
 /** One-time upgrade of registrations made before guests had their own passes. */

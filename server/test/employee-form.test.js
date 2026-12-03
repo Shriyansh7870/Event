@@ -7,7 +7,8 @@ const { privateKey } = await generateKeyPair('ES256', { extractable: true });
 process.env.QR_PRIVATE_JWK = JSON.stringify(await exportJWK(privateKey));
 const { connectDB, disconnectDB } = await import('../src/db.js');
 const { initModels } = await import('../src/models/index.js');
-const { loadKeys } = await import('../src/keys.js');
+const { loadKeys, signPass } = await import('../src/keys.js');
+const { User } = await import('../src/models/index.js');
 const { signStaffToken } = await import('../src/middleware/auth.js');
 const { createApp } = await import('../src/app.js');
 
@@ -75,6 +76,11 @@ test('associate form: not attending list, family details and transport', async (
     assert.equal(yes.status, 201);
     assert.equal(yes.body.user.employeeCode, '100100');
     assert.equal(yes.body.members.length, 2);
+    // Family members' passes carry the associate's Employee ID, also when opened from their shared link.
+    assert.deepEqual(yes.body.members.map((m) => m.user.employeeCode), ['100100', '100100']);
+    const guest = await User.findById(yes.body.members[0].user.id).lean();
+    const opened = await fetch(`${base}/pass/open`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ qrToken: await signPass(guest) }) }).then((r) => r.json());
+    assert.equal(opened.user.employeeCode, '100100');
     assert.equal((await req('/admin/not-attending', null, true)).body.total, 0);
     assert.equal((await req('/register', { ...full, phone: '9000000101' })).body.field, 'employeeCode');
     assert.equal((await req('/register', { employeeCode: '100100', fullName: 'Ravi K', phone: '9000000100', attending: 'no', designation: 'Engineer', consent: true })).status, 409);

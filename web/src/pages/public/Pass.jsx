@@ -138,7 +138,7 @@ export default function Pass() {
 
   async function makePng(type = 'image/png') {
     const qrCanvas = canvasWrapRef.current?.querySelector('canvas');
-    return renderTicketPng({ qrCanvas, user, employeeCode: pass.user.employeeCode, type });
+    return renderTicketPng({ qrCanvas, user, employeeCode: user.employeeCode || pass.user.employeeCode, type });
   }
 
   async function onDownload(format = 'png') {
@@ -304,7 +304,7 @@ export default function Pass() {
           <dl className="min-w-0 flex-1 space-y-2.5 text-center min-[400px]:text-left">
             <div>
               <dt className="text-[11px] font-bold uppercase tracking-wider text-[#9a6b2f]">{t('Emp ID')}</dt>
-              <dd className="font-mono text-xl font-bold text-ink-900">{pass.user.employeeCode || '—'}</dd>
+              <dd className="font-mono text-xl font-bold text-ink-900">{user.employeeCode || pass.user.employeeCode || '—'}</dd>
             </div>
             <div>
               <dt className="text-[11px] font-bold uppercase tracking-wider text-[#9a6b2f]">{t('Name')}</dt>
