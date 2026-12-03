@@ -131,7 +131,8 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   }, [call, q, status, page]);
 
   function markSent(id, whatsappSentAt) {
-    setData((d) => d && { ...d, items: d.items.map((u) => (u.id === id ? { ...u, whatsappSentAt } : u)) });
+    const mark = (u) => (u.id === id ? { ...u, whatsappSentAt } : u);
+    setData((d) => d && { ...d, items: d.items.map((u) => ({ ...mark(u), ...(u.members && { members: u.members.map(mark) }) })) });
   }
 
   function patchUser(user) {
@@ -229,7 +230,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
       </Panel>
       {cancelUser && <CancelDialog user={cancelUser} call={call} onCancelled={patchUser} onClose={() => setCancelUser(null)} />}
       {viewUser && <ViewDialog user={viewUser} call={call} onClose={() => setViewUser(null)} />}
-      {review && <ApprovalDialog user={review.user} decision={review.decision} call={call} onDone={patchUser} onClose={() => setReview(null)} />}
+      {review && <ApprovalDialog user={review.user} decision={review.decision} call={call} onDone={patchUser} onSent={markSent} onClose={() => setReview(null)} />}
       {deleteUser && <DeleteDialog user={deleteUser} call={call} onDeleted={() => { setReload((r) => r + 1); onChanged(); }} onClose={() => setDeleteUser(null)} />}
       {waUser && <WhatsAppDialog user={waUser} call={call} onSent={markSent} onClose={() => setWaUser(null)} />}
     </div>

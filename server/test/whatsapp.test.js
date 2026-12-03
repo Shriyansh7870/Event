@@ -65,6 +65,13 @@ test('whatsapp sending, full user list and pass links', async () => {
     const info = await req(path, { token });
     assert.equal(info.body.mode, 'api');
     assert.equal(info.body.to, '919876543210');
+    // Every pass of the family comes back, main registrant first, each with its own QR token.
+    assert.deepEqual(info.body.passes.map((p) => p.user.fullName), ['Asha Rao', 'Kid One']);
+    assert.equal(info.body.passes[1].guests, '1 (guest of Asha Rao)');
+    assert.equal(new Set(info.body.passes.map((p) => p.qrToken)).size, 2);
+    const kidInfo = await req(`/admin/users/${info.body.passes[1].user.id}/whatsapp`, { token });
+    assert.deepEqual(kidInfo.body.passes.map((p) => p.user.code), info.body.passes.map((p) => p.user.code)); // same family from a guest's row
+    assert.equal(kidInfo.body.phone, '9876543210');
     assert.equal((await req(path, { token, body: { image } })).status, 200);
     const sent = JSON.parse(calls[1].init.body);
     assert.equal(sent.to, '919876543210');

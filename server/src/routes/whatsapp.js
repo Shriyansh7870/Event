@@ -32,10 +32,18 @@ router.get('/users/:id/whatsapp', async (req, res) => {
   const user = await activeUser(req.params.id);
   const phone = await contactPhone(user);
   const familyId = user.primaryId || user._id;
-  const family = await User.find({ status: 'active', $or: [{ _id: familyId }, { primaryId: familyId }] }, { fullName: 1, memberKey: 1, employeeCode: 1 }).sort({ memberKey: 1 }).lean();
+  const family = await User.find({ status: 'active', $or: [{ _id: familyId }, { primaryId: familyId }] }).sort({ memberKey: 1 }).lean();
   // The pass card shows the associate's Employee ID on family members' passes too.
-  const employeeCode = user.employeeCode || family.find((u) => String(u._id) === String(familyId))?.employeeCode || null;
+  const familyCode = family.find((u) => String(u._id) === String(familyId))?.employeeCode || null;
+  const employeeCode = user.employeeCode || familyCode;
+  // Every active pass of the family (main registrant first), so the dialog can send them all in one go.
+  const passes = await Promise.all(family.map(async (u) => ({
+    user: { ...toPublicUser(u), employeeCode: u.employeeCode || familyCode },
+    guests: guestSummary(u),
+    qrToken: await signPass(u),
+  })));
   res.json({
+    passes,
     phone,
     family: family.map((u) => ({ id: String(u._id), fullName: u.fullName })),
     mode: whatsappConfigured() ? 'api' : 'manual',
