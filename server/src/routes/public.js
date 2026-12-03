@@ -125,11 +125,12 @@ router.post('/pass/status', statusLimiter, async (req, res) => {
 router.post('/pass/open', lookupLimiter, async (req, res) => {
   const qrToken = typeof req.body?.qrToken === 'string' ? req.body.qrToken : '';
   const payload = await verifyPass(qrToken).catch(() => null);
-  const user = payload ? await User.findById(payload.sub, { photo: 0 }).lean() : null;
+  const user = payload ? await User.findById(payload.sub).lean() : null;
   if (!user) throw new HttpError(404, 'This pass link is not valid');
-  const { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation } = toPublicUser(user, await firstCheckinFor(user._id));
-  const employeeCode = await passEmployeeCode(user); // printed on the pass, so the link holder already sees it
-  res.json({ user: { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation, employeeCode }, qrToken });
+  const { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation, photo } = toPublicUser(user, await firstCheckinFor(user._id));
+  // Employee ID and photo are printed on the pass, so the link holder already sees them.
+  const employeeCode = await passEmployeeCode(user);
+  res.json({ user: { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation, employeeCode, photo }, qrToken });
 });
 
 export default router;
