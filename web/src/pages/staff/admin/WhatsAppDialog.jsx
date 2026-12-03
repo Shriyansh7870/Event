@@ -154,9 +154,21 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': copyBlob })]);
       setCopied(true);
+      return true;
     } catch {
       setError('This browser cannot copy images. Download the passes and attach them in the chat.');
+      return false;
     }
+  }
+
+  /** A wa.me link can only carry text, so put the pass image on the clipboard first: staff just paste it in the chat. */
+  async function openChat(e) {
+    e.preventDefault();
+    const url = `https://wa.me/${info.to}?text=${encodeURIComponent(message)}`;
+    if (copyBlob) await copyImage(); // copy while this page still has focus; the click still counts for the popup
+    const win = window.open(url, '_blank');
+    if (win) win.opener = null;
+    else setError('Your browser blocked the WhatsApp tab. Allow pop-ups for this site and try again.');
   }
 
   async function share() {
@@ -242,14 +254,14 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
                     <Button variant="secondary" icon={copied ? Check : Copy} onClick={copyImage}>
                       {copied ? (isAll ? 'Image of all passes copied' : 'QR image copied') : (isAll ? '1. Copy one image with all passes' : '1. Copy QR image')}
                     </Button>
-                    <a href={`https://wa.me/${info.to}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer"
+                    <a href={`https://wa.me/${info.to}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" onClick={openChat}
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-success-600 px-4 text-sm font-semibold text-white hover:bg-success-500">
-                      <MessageCircle className="size-4" /> 2. Open WhatsApp chat
+                      <MessageCircle className="size-4" /> Open WhatsApp chat (copies the image)
                     </a>
                     <p className="text-xs text-ink-500">
-                      {isAll
-                        ? 'The message has every pass link. Paste the image into the chat (or drop in the downloaded passes), then press send.'
-                        : 'Paste the image into the chat, then press send.'}
+                      WhatsApp links can't attach pictures, so the pass image is copied for you. In the chat press
+                      <strong> Ctrl+V / ⌘V</strong> to paste the image, then press send.
+                      {isAll && ' The message also has every pass link.'}
                     </p>
                   </div>
                 </>
