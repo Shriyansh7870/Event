@@ -87,7 +87,7 @@ router.get('/stats', async (_req, res) => {
 // Searching a guest's name or code finds their registration.
 router.get('/users', async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  const status = ['checked', 'pending', 'approval', 'approved'].includes(req.query.status) ? req.query.status : 'all';
+  const status = ['checked', 'pending', 'approval', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'all';
   const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));
 
@@ -113,16 +113,18 @@ router.get('/users', async (req, res) => {
   }
   if (status === 'approval') filter['approval.status'] = 'pending';
   else if (status === 'approved') Object.assign(filter, APPROVED);
+  else if (status === 'rejected') filter['approval.status'] = 'rejected';
   else if (status === 'checked') filter._id = { $in: familyChecked };
   else if (status === 'pending') filter._id = { $nin: familyChecked };
 
-  const [total, mains, all, awaiting, checked, approved] = await Promise.all([
+  const [total, mains, all, awaiting, checked, approved, rejected] = await Promise.all([
     User.countDocuments(filter),
     User.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     User.countDocuments(MAIN),
     User.countDocuments({ ...MAIN, 'approval.status': 'pending' }),
     User.countDocuments({ ...MAIN, _id: { $in: familyChecked } }),
     User.countDocuments({ ...MAIN, ...APPROVED }),
+    User.countDocuments({ ...MAIN, 'approval.status': 'rejected' }),
   ]);
   const guests = await User.find({ primaryId: { $in: mains.map((u) => u._id) } }).sort({ memberKey: 1 }).lean();
   const firsts = await firstCheckinMap([...mains, ...guests].map((u) => u._id));
@@ -138,7 +140,7 @@ router.get('/users', async (req, res) => {
     total,
     page,
     pages: Math.max(1, Math.ceil(total / limit)),
-    counts: { all, approval: awaiting, approved, checked, pending: all - checked },
+    counts: { all, approval: awaiting, approved, rejected, checked, pending: all - checked },
   });
 });
 
