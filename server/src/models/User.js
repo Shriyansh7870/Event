@@ -38,7 +38,12 @@ const userSchema = new mongoose.Schema(
     cancellation: { type: { _id: false, viaPrimary: Boolean, reason: String, at: Date, by: String }, default: null },
     // Self-registrations wait for staff approval. null = approved (registrations from before approvals, bulk uploads).
     approval: { type: { _id: false, status: { type: String, enum: ['pending', 'approved', 'rejected'] }, note: String, at: Date, by: String }, default: null },
-    whatsapp: { type: { _id: false, sentAt: Date, sentBy: String, messageId: String }, default: null },
+    // Last time the pass went out on WhatsApp: by the API, or marked by staff who sent it from their own WhatsApp.
+    // count = how many times it was sent; prev = the record before the last send, so a mistaken mark can be undone.
+    whatsapp: {
+      type: { _id: false, sentAt: Date, sentBy: String, messageId: String, mode: String, count: Number, prev: { type: Object, default: undefined } },
+      default: null,
+    },
     batchId: { type: String, default: null, index: true },
   },
   { timestamps: true, autoIndex: false }

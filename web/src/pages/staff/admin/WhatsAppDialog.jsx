@@ -6,7 +6,7 @@ import { Button, Spinner } from '../../../components/ui.jsx';
 import { downloadBlob } from '../bulk/libs.js';
 import { familyLabel } from '../../../lib/family.js';
 import { TICKET_W, TICKET_H } from '../../public/ticketImage.js';
-import { loadWhatsappInfo, renderPasses, sendPass } from './whatsappPasses.js';
+import { loadWhatsappInfo, markPassesSent, renderPasses, sendPass } from './whatsappPasses.js';
 
 const ALL = 'all';
 
@@ -82,6 +82,7 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
   const [sent, setSent] = useState({}); // pass id -> true
   const [progress, setProgress] = useState('');
   const [copied, setCopied] = useState(false);
+  const [marked, setMarked] = useState(null); // manual sends recorded in this dialog: { ids } | 'saving'
 
   useEffect(() => { ref.current?.showModal(); }, []);
 
@@ -126,7 +127,22 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
   function select(id) {
     setSelected(id);
     setCopied(false);
+    setMarked(null);
     setError('');
+  }
+
+  /** Manual mode: record that these passes went out from staff's own WhatsApp, so the list shows who still needs one. */
+  async function recordSent(undo = false) {
+    const ids = undo ? marked.ids : passes.map((p) => p.user.id);
+    setMarked('saving');
+    try {
+      const result = await markPassesSent(call, initial.id, ids, undo);
+      for (const [id, state] of Object.entries(result)) onSent(id, state);
+      setMarked(undo ? null : { ids });
+    } catch (e) {
+      setMarked(undo ? { ids } : null);
+      setError(e.message || 'Could not save the sent status.');
+    }
   }
 
   /** Through the WhatsApp API: one message per pass (each carries its own QR image), sent one after another. */
@@ -137,9 +153,9 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
       for (const [i, p] of passes.entries()) {
         if (sent[p.user.id]) continue;
         if (passes.length > 1) setProgress(`Sending ${i + 1} of ${passes.length}…`);
-        const at = await sendPass(call, p.user.id, pngs[p.user.id].blob);
+        const state = await sendPass(call, p.user.id, pngs[p.user.id].blob);
         setSent((s) => ({ ...s, [p.user.id]: true }));
-        onSent(p.user.id, at);
+        onSent(p.user.id, state);
       }
     } catch (e) {
       setError(e.message || 'Could not send.');
@@ -168,12 +184,14 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
     if (copyBlob) await copyImage(); // copy while this page still has focus; the click still counts for the popup
     const win = window.open(url, '_blank');
     if (win) win.opener = null;
-    else setError('Your browser blocked the WhatsApp tab. Allow pop-ups for this site and try again.');
+    else return setError('Your browser blocked the WhatsApp tab. Allow pop-ups for this site and try again.');
+    if (!marked) recordSent();
   }
 
   async function share() {
     try {
       await navigator.share({ files, text: message });
+      if (!marked) recordSent();
     } catch (e) {
       if (e?.name !== 'AbortError') setError('Sharing is not available on this device.');
     }
@@ -258,6 +276,17 @@ export default function WhatsAppDialog({ user: initial, call, onSent, onClose })
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-success-600 px-4 text-sm font-semibold text-white hover:bg-success-500">
                       <MessageCircle className="size-4" /> Open WhatsApp chat (copies the image)
                     </a>
+                    {marked && marked !== 'saving' ? (
+                      <p role="status" className="flex items-center gap-2 rounded-xl bg-success-50 p-3 text-sm font-semibold text-success-600">
+                        <Check className="size-4 shrink-0" />
+                        <span className="flex-1">Marked as sent{marked.ids.length > 1 ? ` (${marked.ids.length} passes)` : ''}</span>
+                        <button type="button" onClick={() => recordSent(true)} className="text-xs font-semibold text-ink-500 underline hover:text-ink-900">Undo</button>
+                      </p>
+                    ) : (
+                      <Button variant="ghost" icon={Check} loading={marked === 'saving'} onClick={() => recordSent()}>
+                        Mark as sent (sent another way)
+                      </Button>
+                    )}
                     <p className="text-xs text-ink-500">
                       WhatsApp links can't attach pictures, so the pass image is copied for you. In the chat press
                       <strong> Ctrl+V / ⌘V</strong> to paste the image, then press send.

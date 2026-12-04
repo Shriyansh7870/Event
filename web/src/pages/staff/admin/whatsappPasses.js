@@ -25,8 +25,16 @@ export async function renderPasses(passes) {
   return out;
 }
 
-/** Sends one pass through the WhatsApp API. @returns {Promise<string>} when WhatsApp accepted it (ISO time) */
+/** Sends one pass through the WhatsApp API. @returns {Promise<{ whatsappSentAt: string, whatsappSentCount: number }>} */
 export async function sendPass(call, passId, png) {
-  const res = await call(`/admin/users/${passId}/whatsapp`, { method: 'POST', body: { image: await toBase64(png) } });
-  return res.whatsappSentAt;
+  return call(`/admin/users/${passId}/whatsapp`, { method: 'POST', body: { image: await toBase64(png) } });
+}
+
+/**
+ * Records passes staff sent from their own WhatsApp (or undoes the last record).
+ * @returns {Promise<Record<string, { whatsappSentAt: string | null, whatsappSentCount: number }>>} pass id -> send state
+ */
+export async function markPassesSent(call, userId, ids, undo = false) {
+  const res = await call(`/admin/users/${userId}/whatsapp/sent`, { method: 'POST', body: { ids, undo } });
+  return res.passes;
 }

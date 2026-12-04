@@ -79,6 +79,27 @@ test('whatsapp sending, full user list and pass links', async () => {
     assert.deepEqual(sent.template.components[1].parameters.map((p) => p.text).slice(0, 5), ['Asha Rao', 'HMSI Foundation Day 2026', reg.user.code, '9876543210', '2 (1 adult, 1 child)']);
     assert.ok((await req('/admin/users?search=Asha', { token })).body.items.find((u) => u.id === reg.user.id).whatsappSentAt);
 
+    // Tracking: the API send counts once; staff can mark manual sends for the family and undo the mark.
+    const kidId = info.body.passes[1].user.id;
+    const row = async (qs = '') => (await req(`/admin/users?search=Asha${qs}`, { token })).body;
+    assert.deepEqual([(await row()).items[0].whatsappSentCount, (await row('&wa=sent')).total, (await row('&wa=unsent')).total], [1, 1, 0]);
+    const unsentBefore = (await row()).counts.waUnsent;
+    const marked = await req(`${path}/sent`, { token, body: { ids: [reg.user.id, kidId] } });
+    assert.equal(marked.status, 200);
+    assert.deepEqual([marked.body.passes[reg.user.id].whatsappSentCount, marked.body.passes[kidId].whatsappSentCount], [2, 1]);
+    assert.equal((await User.findById(kidId).lean()).whatsapp.mode, 'manual');
+    const undone = await req(`${path}/sent`, { token, body: { ids: [reg.user.id, kidId], undo: true } });
+    assert.deepEqual([undone.body.passes[reg.user.id].whatsappSentCount, undone.body.passes[kidId].whatsappSentAt], [1, null]);
+    const stranger = await User.findOne({ code: 'C0' }).lean();
+    assert.equal((await req(`${path}/sent`, { token, body: { ids: [String(stranger._id)] } })).status, 404); // not in this family
+    assert.equal((await req(`${path}/sent`, { token: verifier, body: {} })).status, 403);
+    assert.equal((await req(`/admin/users/${stranger._id}/whatsapp/sent`, { token, body: {} })).status, 200);
+    assert.equal((await row()).counts.waUnsent, unsentBefore - 1);
+    // The WhatsApp filter narrows the status tab instead of replacing it.
+    assert.equal((await req('/admin/users?status=checked&wa=unsent', { token })).body.total, 0);
+    assert.equal((await req('/admin/users?status=pending&wa=sent', { token })).body.total, 2);
+    await User.updateOne({ _id: stranger._id }, { $set: { whatsapp: null } });
+
     fail = true;
     const failed = await req(path, { token, body: { image } });
     assert.equal(failed.status, 502);

@@ -56,6 +56,47 @@ router.get('/users/:id/whatsapp', async (req, res) => {
   });
 });
 
+/** The new send record: keeps a running count and the previous record (for undo). */
+const sendRecord = (user, req, mode, messageId = '') => {
+  const { prev: _drop, ...last } = user.whatsapp || {};
+  return {
+    sentAt: new Date(), sentBy: req.staff?.username || '', messageId, mode,
+    count: (user.whatsapp?.count || (user.whatsapp?.sentAt ? 1 : 0)) + 1,
+    prev: user.whatsapp ? last : null,
+  };
+};
+
+const sentResponse = (w) => ({
+  whatsappSentAt: w?.sentAt ? new Date(w.sentAt).toISOString() : null,
+  whatsappSentBy: w?.sentAt ? w.sentBy || null : null,
+  whatsappSentCount: w?.count || (w?.sentAt ? 1 : 0),
+});
+
+// Staff sent the pass from their own WhatsApp: record it so the list shows who still needs it. `undo` restores the record before.
+router.post('/users/:id/whatsapp/sent', async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) && req.body.ids.length ? req.body.ids.map(String) : [req.params.id];
+  if (ids.length > 50 || !ids.every((id) => mongoose.isValidObjectId(id))) throw new HttpError(400, 'ids must be pass ids', 'ids');
+  const root = await activeUser(req.params.id);
+  const familyId = root.primaryId || root._id;
+  const users = await User.find({ _id: { $in: ids }, $or: [{ _id: familyId }, { primaryId: familyId }] }).lean();
+  if (users.length !== new Set(ids).size) throw new HttpError(404, 'Pass not found in this family');
+  const out = {};
+  for (const u of users) {
+    if (req.body?.undo) {
+      if (!u.whatsapp) { out[u._id] = sentResponse(null); continue; }
+      const prev = u.whatsapp.prev?.sentAt ? u.whatsapp.prev : null;
+      await User.updateOne({ _id: u._id }, { $set: { whatsapp: prev } });
+      out[u._id] = sentResponse(prev);
+    } else {
+      if (u.status !== 'active') continue;
+      const whatsapp = sendRecord(u, req, 'manual');
+      await User.updateOne({ _id: u._id }, { $set: { whatsapp } });
+      out[u._id] = sentResponse(whatsapp);
+    }
+  }
+  res.json({ passes: out });
+});
+
 router.post('/users/:id/whatsapp', async (req, res) => {
   if (!whatsappConfigured()) throw new HttpError(503, 'WhatsApp API is not configured on the server');
   const user = await activeUser(req.params.id);
@@ -63,9 +104,9 @@ router.post('/users/:id/whatsapp', async (req, res) => {
   if (!png.subarray(0, 8).equals(PNG_MAGIC)) throw new HttpError(400, 'image must be a base64 PNG', 'image');
 
   const messageId = await sendPassTemplate(user, await contactPhone(user), png);
-  const whatsapp = { sentAt: new Date(), sentBy: req.staff?.username || '', messageId };
+  const whatsapp = sendRecord(user, req, 'api', messageId);
   await User.updateOne({ _id: user._id }, { $set: { whatsapp } });
-  res.json({ whatsappSentAt: whatsapp.sentAt.toISOString() });
+  res.json(sentResponse(whatsapp));
 });
 
 export default router;

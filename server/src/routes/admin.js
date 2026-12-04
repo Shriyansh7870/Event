@@ -22,6 +22,8 @@ router.use(whatsappRoutes);
 const toAdminUser = (u, first) => ({
   ...toPublicUser(u, first),
   whatsappSentAt: u.whatsapp?.sentAt?.toISOString() ?? null,
+  whatsappSentBy: u.whatsapp?.sentBy || null,
+  whatsappSentCount: u.whatsapp?.count || (u.whatsapp?.sentAt ? 1 : 0),
   cancelReason: u.cancellation?.reason ?? null,
   cancelledAt: u.cancellation?.at?.toISOString() ?? null,
   cancelledBy: u.cancellation?.by ?? null,
@@ -88,6 +90,8 @@ router.get('/stats', async (_req, res) => {
 router.get('/users', async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   const status = ['checked', 'pending', 'approval', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'all';
+  // WhatsApp: "unsent" = approved passes still to send, "sent" = sent at least once.
+  const wa = ['sent', 'unsent'].includes(req.query.wa) ? req.query.wa : '';
   const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));
 
@@ -116,8 +120,13 @@ router.get('/users', async (req, res) => {
   else if (status === 'rejected') filter['approval.status'] = 'rejected';
   else if (status === 'checked') filter._id = { $in: familyChecked };
   else if (status === 'pending') filter._id = { $nin: familyChecked };
+  // The WhatsApp filter narrows whichever status tab is selected.
+  const SENT = { 'whatsapp.sentAt': { $ne: null } };
+  const UNSENT = { ...APPROVED, 'whatsapp.sentAt': null };
+  if (wa === 'sent') filter.$and = [SENT];
+  else if (wa === 'unsent') filter.$and = [UNSENT];
 
-  const [total, mains, all, awaiting, checked, approved, rejected] = await Promise.all([
+  const [total, mains, all, awaiting, checked, approved, rejected, waSent, waUnsent] = await Promise.all([
     User.countDocuments(filter),
     User.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     User.countDocuments(MAIN),
@@ -125,6 +134,8 @@ router.get('/users', async (req, res) => {
     User.countDocuments({ ...MAIN, _id: { $in: familyChecked } }),
     User.countDocuments({ ...MAIN, ...APPROVED }),
     User.countDocuments({ ...MAIN, 'approval.status': 'rejected' }),
+    User.countDocuments({ ...MAIN, ...SENT }),
+    User.countDocuments({ ...MAIN, ...UNSENT }),
   ]);
   const guests = await User.find({ primaryId: { $in: mains.map((u) => u._id) } }).sort({ memberKey: 1 }).lean();
   const firsts = await firstCheckinMap([...mains, ...guests].map((u) => u._id));
@@ -140,7 +151,7 @@ router.get('/users', async (req, res) => {
     total,
     page,
     pages: Math.max(1, Math.ceil(total / limit)),
-    counts: { all, approval: awaiting, approved, rejected, checked, pending: all - checked },
+    counts: { all, approval: awaiting, approved, rejected, checked, pending: all - checked, waSent, waUnsent },
   });
 });
 
@@ -370,7 +381,7 @@ router.get('/export.csv', async (_req, res) => {
     User.find({}, { photo: 0, 'adults.photo': 0, 'kids.photo': 0 }).sort({ createdAt: 1 }).lean(),
     firstCheckinMap(),
   ]);
-  const header = ['code', 'employeeCode', 'designation', 'fullName', 'relation', 'mainRegistrant', 'gender', 'age', 'foodPreference', 'email', 'phone', 'organization', 'transport', 'route', 'landmark', 'notes', 'status', 'approval', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy'];
+  const header = ['code', 'employeeCode', 'designation', 'fullName', 'relation', 'mainRegistrant', 'gender', 'age', 'foodPreference', 'email', 'phone', 'organization', 'transport', 'route', 'landmark', 'notes', 'status', 'approval', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy', 'approvalNote', 'reviewedAt', 'reviewedBy', 'whatsappSentAt', 'whatsappSentBy', 'whatsappSentCount'];
   const lines = [header.join(',')];
   for (const u of users) {
     const f = firsts.get(String(u._id));
@@ -383,6 +394,8 @@ router.get('/export.csv', async (_req, res) => {
         f ? f.deviceName || f.deviceId : '',
         f ? f.verifiedBy : '',
         u.cancellation?.reason, u.cancellation?.at?.toISOString(), u.cancellation?.by,
+        u.approval?.note, u.approval?.at?.toISOString(), u.approval?.by,
+        u.whatsapp?.sentAt?.toISOString(), u.whatsapp?.sentBy, u.whatsapp?.sentAt ? (u.whatsapp.count || 1) : '',
       ].map(csvCell).join(',')
     );
   }

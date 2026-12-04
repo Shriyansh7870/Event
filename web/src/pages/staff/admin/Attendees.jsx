@@ -20,6 +20,7 @@ const COLUMNS = [
   { id: 'empCode', label: 'Emp. code', width: 120, min: 90 },
   { id: 'code', label: 'Pass code', width: 158, min: 110 },
   { id: 'status', label: 'Status', width: 156, min: 120 },
+  { id: 'whatsapp', label: 'WhatsApp', width: 150, min: 110 },
   { id: 'mobile', label: 'Mobile', width: 150, min: 90 },
   { id: 'guests', label: 'Family', width: 88, min: 72 },
   { id: 'food', label: 'Food', width: 96, min: 76 },
@@ -84,9 +85,10 @@ function ResizeHandle({ col, width, onResize, onReset }) {
 export default function Attendees({ call, stats, onChanged, exportCsv, exporting, exportError }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
+  const [wa, setWa] = useState(''); // WhatsApp filter: '' | 'unsent' | 'sent'
   const q = useDebounced(search.trim(), 300);
   // The page belongs to one search + filter; changing either goes back to page 1.
-  const view = `${status}|${q}`;
+  const view = `${status}|${wa}|${q}`;
   const [paging, setPaging] = useState({ view, page: 1 });
   const page = paging.view === view ? paging.page : 1;
   if (paging.view !== view) setPaging({ view, page: 1 });
@@ -106,19 +108,19 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   useEffect(() => {
     const ctrl = new AbortController();
     setLoading(true);
-    const params = new URLSearchParams({ search: q, status, page: String(page), limit: String(PAGE_SIZE) });
+    const params = new URLSearchParams({ search: q, status, wa, page: String(page), limit: String(PAGE_SIZE) });
     call(`/admin/users?${params}`, { signal: ctrl.signal })
       .then((d) => { setData(d); setError(''); })
       .catch((e) => { if (e.name !== 'AbortError') setError(e.message || 'Could not load attendees.'); })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
-  }, [call, q, status, page, reload]);
+  }, [call, q, status, wa, page, reload]);
 
   // Quiet background refresh of the current page. Errors are ignored; the next tick retries.
   useEffect(() => {
     const ctrl = new AbortController();
     let running = false;
-    const params = new URLSearchParams({ search: q, status, page: String(page), limit: String(PAGE_SIZE) });
+    const params = new URLSearchParams({ search: q, status, wa, page: String(page), limit: String(PAGE_SIZE) });
     const t = setInterval(async () => {
       if (running || document.visibilityState !== 'visible') return;
       running = true;
@@ -128,10 +130,11 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
       } catch { /* retry on the next tick */ } finally { running = false; }
     }, REFRESH_MS);
     return () => { clearInterval(t); ctrl.abort(); };
-  }, [call, q, status, page]);
+  }, [call, q, status, wa, page]);
 
-  function markSent(id, whatsappSentAt) {
-    const mark = (u) => (u.id === id ? { ...u, whatsappSentAt } : u);
+  /** A pass was sent (or a manual mark undone): `state` = { whatsappSentAt, whatsappSentCount }. */
+  function markSent(id, state) {
+    const mark = (u) => (u.id === id ? { ...u, ...state } : u);
     setData((d) => d && { ...d, items: d.items.map((u) => ({ ...mark(u), ...(u.members && { members: u.members.map(mark) }) })) });
   }
 
@@ -171,6 +174,12 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
             <div className="overflow-x-auto [scrollbar-width:none] min-w-0 flex-1 sm:flex-none">
               <Segmented value={status} onChange={setStatus} options={filters} label="Filter by status" />
             </div>
+            <select value={wa} onChange={(e) => setWa(e.target.value)} aria-label="Filter by WhatsApp pass sent"
+              className={cx('h-10 shrink-0 rounded-xl px-3 text-sm font-semibold ring-1', wa ? 'bg-success-50 text-success-600 ring-success-500/40' : 'bg-white text-ink-700 ring-slate-200')}>
+              <option value="">WhatsApp: all</option>
+              <option value="unsent">Pass not sent{data?.counts?.waUnsent != null ? ` (${data.counts.waUnsent})` : ''}</option>
+              <option value="sent">Pass sent{data?.counts?.waSent != null ? ` (${data.counts.waSent})` : ''}</option>
+            </select>
             {cols.customized && (
               <span className="hidden md:block shrink-0">
                 <Button variant="ghost" size="sm" icon={RotateCcw} onClick={cols.reset} className="h-10" title="Reset column widths">Reset columns</Button>
@@ -377,7 +386,7 @@ function Actions({ user, t, onWhatsApp, onReview, onView, onDelete }) {
     const sent = user.whatsappSentAt;
     main = (
       <Button size="sm" variant={sent ? 'secondary' : 'success'} icon={MessageCircle} onClick={() => onWhatsApp(user)} className={cx(BTN, 'px-2.5 flex-1')}
-        aria-label={`${sent ? 'Resend' : 'Send'} pass to ${name} on WhatsApp`} title={sent ? `Sent ${formatTime(sent)}` : 'Send QR pass on WhatsApp'}>
+        aria-label={`${sent ? 'Resend' : 'Send'} pass to ${name} on WhatsApp`} title={sent ? `Sent ${formatTime(sent)}${user.whatsappSentCount > 1 ? ` · ${user.whatsappSentCount} times` : ''}` : 'Send QR pass on WhatsApp'}>
         {sent ? 'Resend' : 'Send'}
       </Button>
     );
@@ -393,6 +402,30 @@ function Actions({ user, t, onWhatsApp, onReview, onView, onDelete }) {
   );
 }
 
+
+/** Under the status of an approved pass: whether its QR pass went out on WhatsApp, when, and how many times. */
+function SentInfo({ user }) {
+  if (user.status === 'cancelled' || user.approval === 'pending' || user.approval === 'rejected') return null;
+  if (!user.whatsappSentAt) return <p className="mt-1 text-xs font-semibold text-warn-600">Pass not sent</p>;
+  const times = user.whatsappSentCount > 1 ? ` · ${user.whatsappSentCount}×` : '';
+  return (
+    <p className="mt-1 flex items-center gap-1 text-xs text-success-600 tabular-nums" title={`Sent on WhatsApp ${formatTime(user.whatsappSentAt)}${user.whatsappSentBy ? ` by ${user.whatsappSentBy}` : ''}`}>
+      <Check className="size-3 shrink-0" /><span className="truncate">Sent {formatTime(user.whatsappSentAt)}{times}</span>
+    </p>
+  );
+}
+
+/** WhatsApp column: Sent (when, how many times, by whom on hover) or Not sent. Only for approved, active passes. */
+function WhatsAppCell({ user }) {
+  if (user.status === 'cancelled' || user.approval === 'pending' || user.approval === 'rejected') return <span className="text-ink-300">—</span>;
+  if (!user.whatsappSentAt) return <Badge tone="warn">Not sent</Badge>;
+  return (
+    <div className="min-w-0" title={`Sent on WhatsApp ${formatTime(user.whatsappSentAt)}${user.whatsappSentBy ? ` by ${user.whatsappSentBy}` : ''}`}>
+      <Badge tone="success">Sent{user.whatsappSentCount > 1 ? ` ${user.whatsappSentCount}×` : ''}</Badge>
+      <p className="mt-1 truncate text-xs text-ink-500 tabular-nums">{formatTime(user.whatsappSentAt)}</p>
+    </div>
+  );
+}
 
 function StatusBadge({ user, family = false }) {
   const members = family ? (user.members || []) : [];
@@ -514,6 +547,7 @@ function UserRow({ user, open, onToggle, onWhatsApp, onCancel, onReview, onView,
           </div>
         </td>
         <td className={CELL}><StatusBadge user={user} family /></td>
+        <td className={CELL}><WhatsAppCell user={user} /></td>
         <td className={cx(CELL, 'tabular-nums text-ink-700')}><span className="block truncate" title={user.phone}>{user.phone || muted}</span></td>
         <td className={CELL}><FamilyStack user={user} open={open} onToggle={onToggle} /></td>
         <td className={CELL}><FoodBadge food={user.foodPreference} /></td>
@@ -553,6 +587,7 @@ function MemberRow({ member: m, last, onWhatsApp, onCancel, onView, call, onPatc
       <td className={sub} />
       <td className={sub}><span className="font-mono text-xs text-ink-600">{m.code}</span></td>
       <td className={sub}><StatusBadge user={m} /></td>
+      <td className={sub}><WhatsAppCell user={m} /></td>
       <td className={sub} />
       <td className={sub} />
       <td className={sub}><FoodBadge food={m.foodPreference} /></td>
@@ -587,7 +622,7 @@ function UserCard({ user, onWhatsApp, onCancel, onReview, onView, onDelete, call
           </div>
         </div>
       </div>
-      <div className="mt-2.5 pl-13"><StatusBadge user={user} family /></div>
+      <div className="mt-2.5 pl-13"><StatusBadge user={user} family /><SentInfo user={user} /></div>
       {user.members?.length > 0 && (
         <ul className="mt-2.5 ml-13 divide-y divide-slate-100 rounded-xl bg-slate-50 px-3 ring-1 ring-slate-100">
           {user.members.map((m) => (
