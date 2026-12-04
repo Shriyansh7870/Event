@@ -153,6 +153,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
     { id: 'all', label: 'All', count: data?.counts?.all },
     { id: 'approval', label: 'Awaiting approval', short: 'Approval', count: data?.counts?.approval },
     { id: 'approved', label: 'Approved', short: 'Approved', count: data?.counts?.approved },
+    { id: 'rejected', label: 'Rejected', short: 'Rejected', count: data?.counts?.rejected },
     { id: 'checked', label: 'Checked in', short: 'Arrived', count: data?.counts?.checked },
     { id: 'pending', label: 'Not arrived', short: 'Pending', count: data?.counts?.pending },
   ];
