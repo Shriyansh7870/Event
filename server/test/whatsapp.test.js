@@ -4,7 +4,7 @@ import { generateKeyPair, exportJWK } from 'jose';
 
 // Isolated database and a stubbed Graph API: never contacts WhatsApp.
 Object.assign(process.env, {
-  MONGODB_URI: '', JWT_SECRET: 'isolated-test-secret-that-is-long-enough', NODE_ENV: 'test', SEED_DEMO: '0',
+  MONGODB_URI: '', JWT_SECRET: 'isolated-test-secret-that-is-long-enough', NODE_ENV: 'test', REGISTRATION_OPEN: 'true', SEED_DEMO: '0',
   WHATSAPP_TOKEN: 'tok', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_TEMPLATE: 'pass', WHATSAPP_COUNTRY_CODE: '91',
 });
 const { privateKey } = await generateKeyPair('ES256', { extractable: true });

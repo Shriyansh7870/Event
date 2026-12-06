@@ -6,6 +6,7 @@ import { generateKeyPair, exportJWK } from 'jose';
 process.env.MONGODB_URI = '';
 process.env.JWT_SECRET = 'isolated-test-secret-that-is-long-enough';
 process.env.NODE_ENV = 'test';
+process.env.REGISTRATION_OPEN = 'true';
 process.env.SEED_DEMO = '0';
 const { privateKey } = await generateKeyPair('ES256', { extractable: true });
 process.env.QR_PRIVATE_JWK = JSON.stringify(await exportJWK(privateKey));

@@ -22,7 +22,7 @@ const DUP_MESSAGES = {
 
 // Options for the registration form's dropdowns.
 router.get('/form-options', (_req, res) => {
-  res.json({ routes: config.transportRoutes, designations: config.designations, coordinators: config.coordinators, maxFamily: 5 });
+  res.json({ routes: config.transportRoutes, designations: config.designations, coordinators: config.coordinators, maxFamily: 5, registrationOpen: config.registrationOpen });
 });
 
 router.get('/health', (_req, res) => {
@@ -34,6 +34,7 @@ router.get('/public-key', (_req, res) => {
 });
 
 router.post('/register', registerLimiter, async (req, res) => {
+  if (!config.registrationOpen) throw new HttpError(403, 'Registration is closed. New registrations are no longer accepted.');
   // The associate form sends an employee code; the older/simple form (and the mobile app) does not.
   const employeeForm = req.body?.employeeCode != null;
   let body = req.body;

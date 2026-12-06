@@ -23,6 +23,8 @@ export const config = {
   // Registration form: designation dropdown (comma-separated) and support contacts ("Name|phone" pairs, comma-separated).
   designations: (process.env.DESIGNATIONS || 'Associate,Technician,Senior Technician,Supervisor,Engineer,Senior Engineer,Executive,Senior Executive,Assistant Manager,Manager,Senior Manager,Other').split(',').map((s) => s.trim()).filter(Boolean),
   coordinators: (process.env.COORDINATORS || 'Pooja H K San|9980054993,Monisha San|9217087457,Sourav San|8958613327').split(',').map((s) => s.split('|').map((x) => x.trim())).filter(([n, p]) => n && p).map(([name, phone]) => ({ name, phone })),
+  // New registrations are closed unless REGISTRATION_OPEN=true. Existing passes, lookups and admin tools keep working.
+  registrationOpen: /^(1|true|yes)$/i.test((process.env.REGISTRATION_OPEN || '').trim()),
   publicAppUrl: (process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, ''),
   whatsapp: {
     token: (process.env.WHATSAPP_TOKEN || '').trim(),

@@ -6,6 +6,7 @@ import { generateKeyPair, exportJWK } from 'jose';
 process.env.MONGODB_URI = '';
 process.env.JWT_SECRET = 'isolated-test-secret-that-is-long-enough';
 process.env.NODE_ENV = 'test';
+process.env.REGISTRATION_OPEN = 'true';
 process.env.SEED_DEMO = '0';
 const { privateKey } = await generateKeyPair('ES256', { extractable: true });
 process.env.QR_PRIVATE_JWK = JSON.stringify(await exportJWK(privateKey));
@@ -38,6 +39,15 @@ test('family registrations, legacy index migration, lookup, and staff passwords'
     assert.equal(first.status, 201);
     assert.equal(first.body.user.adults.length, 5);
     assert.equal(first.body.user.kids.length, 5);
+
+    // Closed registration: the form is refused with a clear message, and the form options say so.
+    const { config } = await import('../src/config.js');
+    config.registrationOpen = false;
+    const closed = await post('/register', { fullName: 'Too Late', phone: '9000000001' });
+    assert.deepEqual([closed.status, /closed/i.test(closed.body.error)], [403, true]);
+    assert.equal((await (await fetch(`${base}/form-options`)).json()).registrationOpen, false);
+    assert.equal(await User.countDocuments({ fullName: 'Too Late' }), 0);
+    config.registrationOpen = true;
     // Every guest has their own QR, linked to the main registrant.
     assert.equal(first.body.members.length, 10);
     assert.equal(new Set([first.body, ...first.body.members].map((p) => p.user.code)).size, 11);

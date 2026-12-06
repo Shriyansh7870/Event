@@ -383,7 +383,8 @@ export default function Register() {
   const [tried, setTried] = useState(() => new Set()); // steps the user tried to leave: their errors show live
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
-  const [options, setOptions] = useState({}); // routes, designations, coordinators
+  const [options, setOptions] = useState({}); // routes, designations, coordinators, registrationOpen
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
   const routes = options.routes ?? null;
   const [idCheck, setIdCheck] = useState(''); // '' | 'checking' | 'ok' | 'taken' | 'notfound' | 'error'
   const [declined, setDeclined] = useState(null); // name, after a "No" is saved
@@ -394,7 +395,10 @@ export default function Register() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    api('/form-options', { signal: ctrl.signal }).then((d) => setOptions(d || {})).catch(() => setOptions({ routes: [], designations: [], coordinators: [] }));
+    api('/form-options', { signal: ctrl.signal })
+      .then((d) => setOptions(d || {}))
+      .catch(() => setOptions({ routes: [], designations: [], coordinators: [] }))
+      .finally(() => { if (!ctrl.signal.aborted) setOptionsLoaded(true); });
     return () => ctrl.abort();
   }, []);
 
@@ -526,6 +530,42 @@ export default function Register() {
       busyRef.current = false;
       setSubmitting(false);
     }
+  }
+
+  if (!optionsLoaded) {
+    return <PublicLayout back="/"><div className="flex justify-center py-24"><Spinner /></div></PublicLayout>;
+  }
+
+  // Registration closed on the server: no form, just the message (existing passes still open from Find my pass).
+  if (options.registrationOpen === false) {
+    return (
+      <PublicLayout back="/">
+        <Card className="p-6 sm:p-8 text-center animate-fade-up">
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><Lock className="size-8" /></div>
+          <h1 className="mt-4 text-2xl font-extrabold text-ink-900">{lang === 'kn' ? 'ನೋಂದಣಿ ಮುಚ್ಚಲಾಗಿದೆ' : 'Registration is closed'}</h1>
+          <p className="mt-2 text-ink-600">
+            {lang === 'kn'
+              ? `${EVENT.name} ಗಾಗಿ ಹೊಸ ನೋಂದಣಿಗಳನ್ನು ಇನ್ನು ಸ್ವೀಕರಿಸಲಾಗುವುದಿಲ್ಲ. ಕೊನೆಯ ದಿನಾಂಕ ${DEADLINE.kn}.`
+              : <>New registrations for <strong>{EVENT.name}</strong> are no longer accepted. The last date was {DEADLINE.en}.</>}
+          </p>
+          <p className="mt-4 text-sm text-ink-500">
+            {lang === 'kn' ? 'ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಿದ್ದೀರಾ? ನಿಮ್ಮ QR ಪಾಸ್ ಅನ್ನು ಕೆಳಗೆ ತೆರೆಯಿರಿ.' : 'Already registered? Open your QR pass below.'}
+          </p>
+          <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+            <Button to="/find-pass">{lang === 'kn' ? 'ನನ್ನ ಪಾಸ್ ಹುಡುಕಿ' : 'Find my pass'}</Button>
+            <Button to="/" variant="secondary">{lang === 'kn' ? 'ಮುಖಪುಟ' : 'Back to home'}</Button>
+          </div>
+          {options.coordinators?.length > 0 && (
+            <p className="mt-6 text-xs text-ink-500">
+              {lang === 'kn' ? 'ಸಹಾಯಕ್ಕಾಗಿ:' : 'For help, contact'}{' '}
+              {options.coordinators.map((c, i) => (
+                <span key={c.phone}>{i > 0 && ', '}{c.name} <a href={`tel:${c.phone}`} className="font-semibold text-brand-700 underline">{c.phone}</a></span>
+              ))}
+            </p>
+          )}
+        </Card>
+      </PublicLayout>
+    );
   }
 
   if (declined) {

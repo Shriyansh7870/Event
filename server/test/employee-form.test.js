@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { generateKeyPair, exportJWK } from 'jose';
 
-Object.assign(process.env, { MONGODB_URI: '', JWT_SECRET: 'isolated-test-secret-that-is-long-enough', NODE_ENV: 'test', SEED_DEMO: '0', TRANSPORT_ROUTES: 'North,South' });
+Object.assign(process.env, { MONGODB_URI: '', JWT_SECRET: 'isolated-test-secret-that-is-long-enough', NODE_ENV: 'test', REGISTRATION_OPEN: 'true', SEED_DEMO: '0', TRANSPORT_ROUTES: 'North,South' });
 const { privateKey } = await generateKeyPair('ES256', { extractable: true });
 process.env.QR_PRIVATE_JWK = JSON.stringify(await exportJWK(privateKey));
 const { connectDB, disconnectDB } = await import('../src/db.js');
