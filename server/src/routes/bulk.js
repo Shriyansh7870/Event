@@ -9,6 +9,7 @@ import { validateRegistration } from '../lib/validate.js';
 import { toPublicUser } from '../lib/serialize.js';
 import { firstCheckinMap } from '../lib/checkins.js';
 import { signPass } from '../keys.js';
+import { config } from '../config.js';
 
 const router = Router();
 
@@ -186,7 +187,8 @@ router.post('/passes', async (req, res) => {
       return { user, qrToken: await signPass(u) };
     })
   );
-  res.json({ items });
+  // appUrl: the public site for personal pass links (empty = the address the admin has open).
+  res.json({ items, appUrl: config.publicAppUrl });
 });
 
 // Photos for bulk pass images, a few at a time so each response stays small (serverless limit ~6 MB).

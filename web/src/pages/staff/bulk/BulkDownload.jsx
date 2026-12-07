@@ -51,7 +51,7 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
     const ctrl = new AbortController();
     setData((d) => ({ key, items: d.key === key ? d.items : null, loading: true, error: '' }));
     call('/admin/passes', { method: 'POST', body: source === 'approved' ? { approved: true } : source === 'all' ? { all: true } : { batchId }, signal: ctrl.signal })
-      .then((res) => setData({ key, items: res.items || [], loading: false, error: '' }))
+      .then((res) => setData({ key, items: res.items || [], appUrl: res.appUrl || '', loading: false, error: '' }))
       .catch((e) => { if (e.name !== 'AbortError') setData({ key, items: null, loading: false, error: errorMessage(e, 'Could not load passes.') }); });
     return () => ctrl.abort();
   }, [call, key, source, batchId, reload]);
@@ -95,7 +95,7 @@ export default function BulkDownload({ call, online, toast, batches, preset, eve
         blob = await g.generatePdf(items, { layout, eventName, fetchPhotos, signal: ctrl.signal, onProgress });
         name = `HMSI-passes-${tag}-${layout === 'grid' ? 'badges' : 'pages'}-${today()}.pdf`;
       } else {
-        blob = await g.generateXlsx(items, { includeToken, signal: ctrl.signal, onProgress });
+        blob = await g.generateXlsx(items, { includeToken, appUrl: data.appUrl, signal: ctrl.signal, onProgress });
         name = `HMSI-attendees-${tag}-${today()}.xlsx`;
       }
       downloadBlob(blob, name);

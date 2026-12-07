@@ -226,20 +226,30 @@ export async function generatePdf(items, { layout = 'grid', eventName, fetchPhot
 }
 
 // ---------- Excel ----------
-export async function generateXlsx(items, { includeToken, signal, onProgress }) {
+/**
+ * Pass Link = the personal link sent on WhatsApp (<site>/p#<token>): it opens that person's QR pass on any phone.
+ * Only approved, active passes get one. `appUrl` is the public site (PUBLIC_APP_URL); empty = this address.
+ */
+export async function generateXlsx(items, { includeToken, appUrl, signal, onProgress }) {
   const XLSX = await loadXlsx();
-  const head = ['Code', 'Full Name', 'Email', 'Phone', 'Organization', 'Status', 'Checked In', 'Batch', 'Registered At', 'Pass Link'];
+  const head = ['Code', 'Employee ID', 'Full Name', 'Main Registrant', 'Email', 'Phone', 'Organization', 'Status', 'Checked In', 'Batch', 'Registered At', 'Pass Link'];
   if (includeToken) head.push('QR Token');
+  const linkCol = head.indexOf('Pass Link');
   const aoa = [head];
-  const origin = location.origin;
+  const links = []; // [row, url] for clickable cells
+  const origin = (appUrl || location.origin).replace(/\/+$/, '');
   const total = items.length;
   for (let i = 0; i < total; i++) {
     check(signal);
     const { user: u, qrToken } = items[i];
+    const usable = qrToken && u.status !== 'cancelled' && (!u.approval || u.approval === 'approved');
+    const link = usable ? `${origin}/p#${qrToken}` : '';
+    if (link) links.push([aoa.length, link]);
+    const status = u.status === 'cancelled' ? 'cancelled' : u.approval === 'pending' ? 'awaiting approval' : u.approval === 'rejected' ? 'rejected' : 'active';
     const row = [
-      u.code || '', u.fullName || '', u.email || '', u.phone || '', u.organization || '',
-      u.status || 'active', u.checkedIn ? 'Yes' : 'No', u.batchId || (u.source === 'self' ? 'Self-registered' : ''),
-      u.createdAt ? new Date(u.createdAt) : '', `${origin}/pass/${u.id}`,
+      u.code || '', u.employeeCode || '', u.fullName || '', u.primaryName || '', u.email || '', u.phone || '', u.organization || '',
+      status, u.checkedIn ? 'Yes' : 'No', u.batchId || (u.source === 'self' ? 'Self-registered' : ''),
+      u.createdAt ? new Date(u.createdAt) : '', link,
     ];
     if (includeToken) row.push(qrToken || '');
     aoa.push(row);
@@ -248,10 +258,72 @@ export async function generateXlsx(items, { includeToken, signal, onProgress }) 
   onProgress?.({ phase: 'pack', done: total, total });
   await tick();
   const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true, dateNF: 'yyyy-mm-dd hh:mm' });
-  ws['!cols'] = [12, 26, 30, 16, 26, 10, 11, 18, 18, 46, ...(includeToken ? [80] : [])].map((wch) => ({ wch }));
+  for (const [r, url] of links) {
+    const cell = ws[XLSX.utils.encode_cell({ r, c: linkCol })];
+    if (cell) cell.l = { Target: url, Tooltip: 'Open QR pass' };
+  }
+  ws['!cols'] = [12, 12, 26, 22, 28, 14, 22, 16, 10, 16, 18, 60, ...(includeToken ? [80] : [])].map((wch) => ({ wch }));
   ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: head.length - 1 } }) };
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Passes');
+  const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+  return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/**
+ * Approved passes grouped by family: one row per person with their own clickable pass link. The employee's details
+ * (ID, name, designation, phone) are written only on the family's first row, so names are not repeated.
+ */
+export async function generateFamilyXlsx(items, { appUrl } = {}) {
+  const XLSX = await loadXlsx();
+  const origin = (appUrl || location.origin).replace(/\/+$/, '');
+  const cap = (r) => (!r || r === 'other' ? 'Guest' : r[0].toUpperCase() + r.slice(1));
+  // Families: the main registrant first, then their members; families in A–Z order of the employee's name.
+  const families = new Map();
+  for (const it of items) {
+    const key = it.user.primaryId || it.user.id;
+    if (!families.has(key)) families.set(key, []);
+    families.get(key).push(it);
+  }
+  const groups = [...families.values()].map((g) => g.sort((a, b) => (a.user.primaryId ? 1 : 0) - (b.user.primaryId ? 1 : 0)));
+  const head = (g) => g[0].user.primaryName || g[0].user.fullName || '';
+  groups.sort((a, b) => head(a).localeCompare(head(b), undefined, { sensitivity: 'base' }));
+
+  const cols = ['Employee ID', 'Employee Name', 'Designation', 'Phone', 'People', 'Person', 'Relation', 'Pass Code', 'Checked In', 'Pass Link'];
+  const linkCol = cols.indexOf('Pass Link');
+  const aoa = [cols];
+  const links = [];
+  const firstRows = [];
+  for (const g of groups) {
+    const main = g.find((it) => !it.user.primaryId)?.user;
+    firstRows.push(aoa.length);
+    g.forEach(({ user: u, qrToken }, i) => {
+      const link = qrToken ? `${origin}/p#${qrToken}` : '';
+      if (link) links.push([aoa.length, link]);
+      aoa.push([
+        i === 0 ? (main?.employeeCode || u.employeeCode || '') : '',
+        i === 0 ? (main?.fullName || u.primaryName || '') : '',
+        i === 0 ? (main?.designation || '') : '',
+        i === 0 ? (main?.phone || '') : '',
+        i === 0 ? g.length : '',
+        u.fullName || '',
+        u.primaryId ? cap(u.relation) : 'Employee',
+        u.code || '',
+        u.checkedIn ? 'Yes' : 'No',
+        link,
+      ]);
+    });
+  }
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  for (const [r, url] of links) {
+    const cell = ws[XLSX.utils.encode_cell({ r, c: linkCol })];
+    if (cell) cell.l = { Target: url, Tooltip: 'Open QR pass' };
+  }
+  ws['!cols'] = [12, 26, 18, 13, 8, 26, 11, 13, 10, 70].map((wch) => ({ wch }));
+  ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: cols.length - 1 } }) };
+  ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Approved passes');
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
   return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }

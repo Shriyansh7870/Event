@@ -12,6 +12,8 @@ import { toStaff } from './staff.js';
 import bulkRoutes from './bulk.js';
 import whatsappRoutes from './whatsapp.js';
 import { cancelApiReady, cancelNoticeText, sendCancelNotice, toWhatsappNumber } from '../lib/whatsapp.js';
+import { signPass } from '../keys.js';
+import { config } from '../config.js';
 
 const router = Router();
 router.use(requireStaff, requireRole('admin'));
@@ -376,13 +378,24 @@ const csvCell = (v) => {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-router.get('/export.csv', async (_req, res) => {
+/** The public site for personal pass links: PUBLIC_APP_URL, else the site the admin has open (same as the Send dialog). */
+function siteUrl(req) {
+  if (config.publicAppUrl) return config.publicAppUrl;
+  try { return new URL(req.get('referer')).origin; } catch { /* no referer */ }
+  return `${req.protocol}://${req.get('x-forwarded-host') || req.get('host')}`;
+}
+
+router.get('/export.csv', async (req, res) => {
   const [users, firsts] = await Promise.all([
     User.find({}, { photo: 0, 'adults.photo': 0, 'kids.photo': 0 }).sort({ createdAt: 1 }).lean(),
     firstCheckinMap(),
   ]);
-  const header = ['code', 'employeeCode', 'designation', 'fullName', 'relation', 'mainRegistrant', 'gender', 'age', 'foodPreference', 'email', 'phone', 'organization', 'transport', 'route', 'landmark', 'notes', 'status', 'approval', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy', 'approvalNote', 'reviewedAt', 'reviewedBy', 'whatsappSentAt', 'whatsappSentBy', 'whatsappSentCount'];
+  const header = ['code', 'employeeCode', 'designation', 'fullName', 'relation', 'mainRegistrant', 'gender', 'age', 'foodPreference', 'email', 'phone', 'organization', 'transport', 'route', 'landmark', 'notes', 'status', 'approval', 'registeredAt', 'checkedIn', 'checkedInAt', 'device', 'verifiedBy', 'cancelReason', 'cancelledAt', 'cancelledBy', 'approvalNote', 'reviewedAt', 'reviewedBy', 'whatsappSentAt', 'whatsappSentBy', 'whatsappSentCount', 'passLink'];
   const lines = [header.join(',')];
+  const site = siteUrl(req);
+  // The same personal link as on WhatsApp (<site>/p#<token>); only approved, active passes get one.
+  const usable = (u) => u.status === 'active' && (!u.approval || u.approval.status === 'approved');
+  const tokens = new Map(await Promise.all(users.filter(usable).map(async (u) => [String(u._id), await signPass(u)])));
   for (const u of users) {
     const f = firsts.get(String(u._id));
     lines.push(
@@ -396,6 +409,7 @@ router.get('/export.csv', async (_req, res) => {
         u.cancellation?.reason, u.cancellation?.at?.toISOString(), u.cancellation?.by,
         u.approval?.note, u.approval?.at?.toISOString(), u.approval?.by,
         u.whatsapp?.sentAt?.toISOString(), u.whatsapp?.sentBy, u.whatsapp?.sentAt ? (u.whatsapp.count || 1) : '',
+        tokens.has(String(u._id)) ? `${site}/p#${tokens.get(String(u._id))}` : '',
       ].map(csvCell).join(',')
     );
   }

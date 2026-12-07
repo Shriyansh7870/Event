@@ -1,6 +1,6 @@
 // Admin "Attendees" tab: toolbar (search, status filter, export) + full-width table with pagination. Cards below md.
 import { useEffect, useRef, useState } from 'react';
-import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, MessageCircle, RotateCcw, Search, Trash2, Users, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, MessageCircle, RotateCcw, Search, Trash2, Users, X } from 'lucide-react';
 import { Avatar, Badge, Button, Input, cx } from '../../../components/ui.jsx';
 import { EmptyState, Panel } from '../adminKit.jsx';
 import { Skeleton, formatTime, useDebounced } from '../shared.jsx';
@@ -11,6 +11,7 @@ import ApprovalDialog from './ApprovalDialog.jsx';
 import ViewDialog from './ViewDialog.jsx';
 import WhatsAppDialog from './WhatsAppDialog.jsx';
 import DeleteDialog from './DeleteDialog.jsx';
+import { downloadBlob } from '../bulk/libs.js';
 
 const REFRESH_MS = 5_000; // pick up gate scans without reloading the page
 const PAGE_SIZE = 12; // the server returns one page at a time
@@ -102,6 +103,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   const [review, setReview] = useState(null); // { user, decision }
   const [viewUser, setViewUser] = useState(null);
   const [deleteUser, setDeleteUser] = useState(null);
+  const [xlsx, setXlsx] = useState({ busy: false, error: '' }); // Approved tab: Excel with pass links
   const cols = useColumnWidths();
   const tableWidth = COLUMNS.reduce((sum, c) => sum + cols.widths[c.id], 0) + ACTIONS_WIDTH;
 
@@ -146,6 +148,21 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   const [open, setOpen] = useState(() => new Set()); // expanded registrations
   const toggleOpen = (id) => setOpen((cur) => { const n = new Set(cur); if (!n.delete(id)) n.add(id); return n; });
 
+  /** Approved tab: every approved pass (family members included) in Excel, each with its personal pass link. */
+  async function exportApprovedXlsx() {
+    setXlsx({ busy: true, error: '' });
+    try {
+      const res = await call('/admin/passes', { method: 'POST', body: { approved: true } });
+      // One row per person, grouped by family; the employee's details only on the family's first row.
+      const { generateFamilyXlsx } = await import('../bulk/generators.js');
+      const blob = await generateFamilyXlsx(res.items, { appUrl: res.appUrl });
+      downloadBlob(blob, `HMSI-approved-passes-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      setXlsx({ busy: false, error: '' });
+    } catch (e) {
+      setXlsx({ busy: false, error: e.message || 'Could not create the Excel file.' });
+    }
+  }
+
   function goPage(p) {
     setPaging({ view, page: p });
     topRef.current?.scrollIntoView({ block: 'nearest' });
@@ -186,10 +203,16 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
               </span>
             )}
             <span className="hidden sm:block shrink-0">
-              <Button variant="secondary" size="sm" icon={Download} loading={exporting} onClick={exportCsv} className="h-10">Export CSV</Button>
+              {status === 'approved' ? (
+                <Button variant="secondary" size="sm" icon={FileSpreadsheet} loading={xlsx.busy} onClick={exportApprovedXlsx} className="h-10"
+                  title="Every approved pass, family members included, with each person's pass link">Export Excel</Button>
+              ) : (
+                <Button variant="secondary" size="sm" icon={Download} loading={exporting} onClick={exportCsv} className="h-10">Export CSV</Button>
+              )}
             </span>
           </div>
         </div>
+        {xlsx.error && <p role="alert" className="px-5 py-2 text-sm text-danger-600 bg-danger-50 border-b border-danger-500/20">{xlsx.error}</p>}
         {exportError && <p role="alert" className="px-5 py-2 text-sm text-danger-600 bg-danger-50 border-b border-danger-500/20">{exportError}</p>}
 
         <div aria-busy={loading}>
