@@ -28,6 +28,8 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set it in .env}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      # New registrations are accepted only when this is true.
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-}
       # Proxies in front of the API: your HTTPS proxy + nginx in the web container.
       TRUST_PROXY: ${TRUST_PROXY:-2}
       CORS_ORIGIN: ${CORS_ORIGIN:-}
