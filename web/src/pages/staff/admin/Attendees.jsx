@@ -1,6 +1,6 @@
 // Admin "Attendees" tab: toolbar (search, status filter, export) + full-width table with pagination. Cards below md.
 import { useEffect, useRef, useState } from 'react';
-import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, MessageCircle, RotateCcw, Search, Trash2, Users, X } from 'lucide-react';
+import { Ban, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, MessageCircle, RotateCcw, Search, Trash2, Upload, Users, X } from 'lucide-react';
 import { Avatar, Badge, Button, Input, cx } from '../../../components/ui.jsx';
 import { EmptyState, Panel } from '../adminKit.jsx';
 import { Skeleton, formatTime, useDebounced } from '../shared.jsx';
@@ -11,6 +11,7 @@ import ApprovalDialog from './ApprovalDialog.jsx';
 import ViewDialog from './ViewDialog.jsx';
 import WhatsAppDialog from './WhatsAppDialog.jsx';
 import DeleteDialog from './DeleteDialog.jsx';
+import ImportSentDialog from './ImportSentDialog.jsx';
 import { downloadBlob } from '../bulk/libs.js';
 
 const REFRESH_MS = 5_000; // pick up gate scans without reloading the page
@@ -104,6 +105,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   const [viewUser, setViewUser] = useState(null);
   const [deleteUser, setDeleteUser] = useState(null);
   const [xlsx, setXlsx] = useState({ busy: false, error: '' }); // Approved tab: Excel with pass links
+  const [importing, setImporting] = useState(false); // Approved tab: provider's sent list
   const cols = useColumnWidths();
   const tableWidth = COLUMNS.reduce((sum, c) => sum + cols.widths[c.id], 0) + ACTIONS_WIDTH;
 
@@ -152,11 +154,13 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
   async function exportApprovedXlsx() {
     setXlsx({ busy: true, error: '' });
     try {
-      const res = await call('/admin/passes', { method: 'POST', body: { approved: true } });
+      // Only passes not yet sent on WhatsApp, so the list for the provider never sends a pass twice.
+      const res = await call('/admin/passes', { method: 'POST', body: { approved: true, unsent: true } });
+      if (!res.items.length) { setXlsx({ busy: false, error: 'Every approved pass has already been sent. Nothing to export.' }); return; }
       // One row per person, grouped by family; the employee's details only on the family's first row.
       const { generateFamilyXlsx } = await import('../bulk/generators.js');
       const blob = await generateFamilyXlsx(res.items, { appUrl: res.appUrl });
-      downloadBlob(blob, `HMSI-approved-passes-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      downloadBlob(blob, `HMSI-passes-to-send-${new Date().toISOString().slice(0, 10)}.xlsx`);
       setXlsx({ busy: false, error: '' });
     } catch (e) {
       setXlsx({ busy: false, error: e.message || 'Could not create the Excel file.' });
@@ -202,10 +206,12 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
                 <Button variant="ghost" size="sm" icon={RotateCcw} onClick={cols.reset} className="h-10" title="Reset column widths">Reset columns</Button>
               </span>
             )}
-            <span className="hidden sm:block shrink-0">
+            <span className="hidden sm:flex shrink-0 gap-2">
+              <Button variant="secondary" size="sm" icon={Upload} onClick={() => setImporting(true)} className="h-10"
+                title="Upload the WhatsApp provider's sheet to mark those passes as sent">Import sent list</Button>
               {status === 'approved' ? (
-                <Button variant="secondary" size="sm" icon={FileSpreadsheet} loading={xlsx.busy} onClick={exportApprovedXlsx} className="h-10"
-                  title="Every approved pass, family members included, with each person's pass link">Export Excel</Button>
+                  <Button variant="secondary" size="sm" icon={FileSpreadsheet} loading={xlsx.busy} onClick={exportApprovedXlsx} className="h-10"
+                    title="Approved passes not yet sent on WhatsApp, family members included, with each person's pass link">Export not sent</Button>
               ) : (
                 <Button variant="secondary" size="sm" icon={Download} loading={exporting} onClick={exportCsv} className="h-10">Export CSV</Button>
               )}
@@ -266,6 +272,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
       {viewUser && <ViewDialog user={viewUser} call={call} onClose={() => setViewUser(null)} />}
       {review && <ApprovalDialog user={review.user} decision={review.decision} call={call} onDone={patchUser} onSent={markSent} onClose={() => setReview(null)} />}
       {deleteUser && <DeleteDialog user={deleteUser} call={call} onDeleted={() => { setReload((r) => r + 1); onChanged(); }} onClose={() => setDeleteUser(null)} />}
+      {importing && <ImportSentDialog call={call} onImported={() => setReload((r) => r + 1)} onClose={() => setImporting(false)} />}
       {waUser && <WhatsAppDialog user={waUser} call={call} onSent={markSent} onClose={() => setWaUser(null)} />}
     </div>
   );

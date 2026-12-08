@@ -295,7 +295,8 @@ export async function generateFamilyXlsx(items, { appUrl } = {}) {
   const links = [];
   const firstRows = [];
   for (const g of groups) {
-    const main = g.find((it) => !it.user.primaryId)?.user;
+    // The main registrant, or (when only guests are listed) their details sent along as `primary`.
+    const main = g.find((it) => !it.user.primaryId)?.user || g[0].primary;
     firstRows.push(aoa.length);
     g.forEach(({ user: u, qrToken }, i) => {
       const link = qrToken ? `${origin}/p#${qrToken}` : '';

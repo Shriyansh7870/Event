@@ -151,11 +151,13 @@ router.get('/batches', async (_req, res) => {
 });
 
 router.post('/passes', async (req, res) => {
-  const { batchId, ids, all, approved } = req.body || {};
+  const { batchId, ids, all, approved, unsent } = req.body || {};
   let filter;
   if (approved === true) {
     // Ready to distribute: active passes that are approved (null = approved by default: bulk uploads, pre-approval registrations).
     filter = { status: 'active', $or: [{ approval: null }, { 'approval.status': 'approved' }] };
+    // unsent: leave out passes already sent on WhatsApp, so a list for the provider never sends a pass twice.
+    if (unsent === true) filter['whatsapp.sentAt'] = null;
   } else if (typeof batchId === 'string' && batchId) filter = { batchId };
   else if (Array.isArray(ids) && ids.length) {
     const valid = ids.filter((id) => mongoose.isValidObjectId(id));
@@ -179,12 +181,17 @@ router.post('/passes', async (req, res) => {
   const primaryIds = [...new Set(users.filter((u) => u.primaryId && !u.employeeCode).map((u) => String(u.primaryId)))];
   const primaries = primaryIds.length ? await User.find({ _id: { $in: primaryIds } }, { employeeCode: 1 }).lean() : [];
   const empByPrimary = new Map(primaries.map((p) => [String(p._id), p.employeeCode || null]));
+  // When the main registrant is not in the list (already sent), guests still need the employee's name, phone and designation.
+  const missing = [...new Set(users.filter((u) => u.primaryId).map((u) => String(u.primaryId)))].filter((id) => !users.some((u) => String(u._id) === id));
+  const heads = missing.length ? await User.find({ _id: { $in: missing } }, { fullName: 1, employeeCode: 1, phone: 1, designation: 1 }).lean() : [];
+  const headById = new Map(heads.map((h) => [String(h._id), { fullName: h.fullName, employeeCode: h.employeeCode || null, phone: h.phone || '', designation: h.designation || null }]));
   const items = await Promise.all(
     users.map(async (u) => {
       const user = toPublicUser(u, firsts.get(String(u._id)) || null);
       user.hasPhoto = !!u.hasPhoto;
       if (!user.employeeCode && u.primaryId) user.employeeCode = empByPrimary.get(String(u.primaryId)) || null;
-      return { user, qrToken: await signPass(u) };
+      const primary = u.primaryId ? headById.get(String(u.primaryId)) : undefined;
+      return { user, qrToken: await signPass(u), ...(primary && { primary }) };
     })
   );
   // appUrl: the public site for personal pass links (empty = the address the admin has open).

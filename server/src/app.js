@@ -23,6 +23,7 @@ export function createApp({ compress = true } = {}) {
   // Bulk Excel uploads arrive as JSON chunks of up to 1,000 rows.
   app.use('/api/admin/users/bulk', express.json({ limit: '5mb' }));
   app.use('/api/admin/employees/import', express.json({ limit: '5mb' }));
+  app.use('/api/admin/whatsapp/import', express.json({ limit: '5mb' }));
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/api', publicRoutes);
