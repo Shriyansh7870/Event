@@ -122,11 +122,25 @@ router.post('/pass/status', statusLimiter, async (req, res) => {
   res.json({ user: toPublicUser(user, first), qrToken, members: await familyPasses(user._id) });
 });
 
-// Opens a pass from a shared link. The QR token itself is the credential, so contact and family details are left out.
+const PASS_CODE_RE = /^TFX-[2-9A-HJ-NP-Z]{6}$/;
+
+// Opens a pass from a shared link: <site>/p#<qrToken> or the short <site>/p#<pass code>.
+// The token or code is the credential, so contact and family details are left out.
 router.post('/pass/open', lookupLimiter, async (req, res) => {
-  const qrToken = typeof req.body?.qrToken === 'string' ? req.body.qrToken : '';
-  const payload = await verifyPass(qrToken).catch(() => null);
-  const user = payload ? await User.findById(payload.sub).lean() : null;
+  const given = typeof req.body?.qrToken === 'string' ? req.body.qrToken.trim() : '';
+  let user = null;
+  let qrToken = null;
+  const passCode = given.toUpperCase();
+  if (PASS_CODE_RE.test(passCode)) {
+    // Short link: a QR pass is issued only for an approved registration, as on "Find my pass".
+    user = await User.findOne({ code: passCode }).lean();
+    qrToken = user ? await issuePass(user) : null;
+    if (!qrToken) user = null;
+  } else {
+    const payload = await verifyPass(given).catch(() => null);
+    user = payload ? await User.findById(payload.sub).lean() : null;
+    qrToken = given;
+  }
   if (!user) throw new HttpError(404, 'This pass link is not valid');
   const { id, code, fullName, organization, status, approval, checkedIn, checkedInAt, primaryName, relation, photo } = toPublicUser(user, await firstCheckinFor(user._id));
   // Employee ID and photo are printed on the pass, so the link holder already sees them.

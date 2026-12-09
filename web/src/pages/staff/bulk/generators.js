@@ -227,7 +227,7 @@ export async function generatePdf(items, { layout = 'grid', eventName, fetchPhot
 
 // ---------- Excel ----------
 /**
- * Pass Link = the personal link sent on WhatsApp (<site>/p#<token>): it opens that person's QR pass on any phone.
+ * Pass Link = the personal link sent on WhatsApp (<site>/p#<pass code>): it opens that person's QR pass on any phone.
  * Only approved, active passes get one. `appUrl` is the public site (PUBLIC_APP_URL); empty = this address.
  */
 export async function generateXlsx(items, { includeToken, appUrl, signal, onProgress }) {
@@ -243,7 +243,7 @@ export async function generateXlsx(items, { includeToken, appUrl, signal, onProg
     check(signal);
     const { user: u, qrToken } = items[i];
     const usable = qrToken && u.status !== 'cancelled' && (!u.approval || u.approval === 'approved');
-    const link = usable ? `${origin}/p#${qrToken}` : '';
+    const link = usable && u.code ? `${origin}/p#${u.code}` : '';
     if (link) links.push([aoa.length, link]);
     const status = u.status === 'cancelled' ? 'cancelled' : u.approval === 'pending' ? 'awaiting approval' : u.approval === 'rejected' ? 'rejected' : 'active';
     const row = [
@@ -299,7 +299,7 @@ export async function generateFamilyXlsx(items, { appUrl } = {}) {
     const main = g.find((it) => !it.user.primaryId)?.user || g[0].primary;
     firstRows.push(aoa.length);
     g.forEach(({ user: u, qrToken }, i) => {
-      const link = qrToken ? `${origin}/p#${qrToken}` : '';
+      const link = qrToken && u.code ? `${origin}/p#${u.code}` : '';
       if (link) links.push([aoa.length, link]);
       aoa.push([
         i === 0 ? (main?.employeeCode || u.employeeCode || '') : '',

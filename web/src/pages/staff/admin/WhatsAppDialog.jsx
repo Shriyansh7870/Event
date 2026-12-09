@@ -10,7 +10,8 @@ import { loadWhatsappInfo, markPassesSent, renderPasses, sendPass } from './what
 
 const ALL = 'all';
 
-const passLink = (info, pass) => `${info.appUrl || window.location.origin}/p#${pass.qrToken}`;
+// Short personal link: the pass code opens the QR pass (old <site>/p#<qrToken> links keep working).
+const passLink = (info, pass) => `${info.appUrl || window.location.origin}/p#${pass.user.code}`;
 
 function buildMessage(info, pass) {
   const { user, guests } = pass;

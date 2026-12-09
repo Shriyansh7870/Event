@@ -110,6 +110,14 @@ test('whatsapp sending, full user list and pass links', async () => {
     assert.equal(open.body.user.phone, undefined);
     assert.equal(open.body.user.kids, undefined);
     assert.equal((await req('/pass/open', { body: { qrToken: `${reg.qrToken.slice(0, -8)}AAAAAAAA` } })).status, 404);
+    // Short link: the pass code opens the same pass (any case), with a working QR token.
+    const short = await req('/pass/open', { body: { qrToken: reg.user.code.toLowerCase() } });
+    assert.equal(short.status, 200);
+    assert.deepEqual([short.body.user.id, short.body.user.code, short.body.user.phone], [reg.user.id, reg.user.code, undefined]);
+    assert.equal((await req('/pass/open', { body: { qrToken: short.body.qrToken } })).body.user.id, reg.user.id);
+    assert.equal((await req('/pass/open', { body: { qrToken: 'TFX-ZZZZZZ' } })).status, 404);
+    const pending = await User.create({ fullName: 'Not Approved', phone: '9000000001', code: 'TFX-PENDN2', approval: { status: 'pending' } });
+    assert.equal((await req('/pass/open', { body: { qrToken: pending.code } })).status, 404);
     const userPath = `/admin/users/${reg.user.id}`;
     const patch = (body) => req(userPath, { token, method: 'PATCH', body });
     assert.equal((await patch({ status: 'cancelled' })).status, 400);

@@ -1,4 +1,4 @@
-// Opens a pass from a personal link: /p#<qrToken>. The token stays in the URL fragment so it never reaches server logs.
+// Opens a pass from a personal link: /p#<qrToken> or the short /p#<pass code>. The fragment never reaches server logs.
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Spinner } from '../../components/ui.jsx';
