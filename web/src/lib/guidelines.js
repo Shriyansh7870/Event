@@ -1,5 +1,5 @@
 // Nomination guidelines for Foundation Day 2026, shown on the home page and the registration form.
-export const DEADLINE = { en: '11:59 pm, Tuesday, 8 Dec 2026', kn: '08.12.2026, ರಾತ್ರಿ 11:59' };
+export const DEADLINE = { en: '2:00 pm, Thursday, 10 Dec 2026', kn: '10.12.2026, ಮಧ್ಯಾಹ್ನ 2:00' };
 
 export const CONTACTS = [
   { name: 'Pooja H K San', phone: '9980054993' },
