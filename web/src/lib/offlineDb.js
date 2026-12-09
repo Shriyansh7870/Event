@@ -78,6 +78,10 @@ export async function importSnapshot(snapshot, { withPhotos = true } = {}) {
 
     // Refresh remote first-checkins; never overwrite this device's own records.
     await db.checkins.where('source').equals('remote').delete();
+    // This device's uploaded scans of passes the server no longer shows as checked in were undone by an admin: drop them.
+    // (Pending scans stay. Uploads finish before the snapshot is fetched, so an uploaded scan is always in it.)
+    const arrived = new Set(remote.map((c) => String(c.userId)));
+    await db.checkins.filter((c) => c.status !== 'pending' && !arrived.has(String(c.userId))).delete();
     const own = new Set(await db.checkins.where('id').anyOf(remote.map((c) => c.id)).primaryKeys());
     const fresh = remote
       .filter((c) => !own.has(c.id))

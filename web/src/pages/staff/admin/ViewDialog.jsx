@@ -1,6 +1,6 @@
 // Read-only view of everything an attendee filled in on the registration form, plus pass, approval, check-in and family.
 import { useEffect, useRef, useState } from 'react';
-import { Download, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Download, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { Avatar, Badge, Button } from '../../../components/ui.jsx';
 import { Skeleton, formatTime } from '../shared.jsx';
 import { CopyButton } from './common.jsx';
@@ -86,11 +86,12 @@ function statusOf(u) {
   return <Badge tone="neutral">Not arrived</Badge>;
 }
 
-export default function ViewDialog({ user: row, call, onClose }) {
+export default function ViewDialog({ user: row, call, onClose, onChanged }) {
   const ref = useRef(null);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [zoomed, setZoomed] = useState(null); // { src, name }
+  const [undo, setUndo] = useState({ ask: false, busy: false, error: '' }); // undo this pass's check-in
 
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => {
@@ -103,6 +104,18 @@ export default function ViewDialog({ user: row, call, onClose }) {
 
   const u = data?.user || row;
   const c = data?.checkin;
+
+  async function undoCheckin() {
+    setUndo({ ask: true, busy: true, error: '' });
+    try {
+      await call(`/admin/users/${row.id}/checkins`, { method: 'DELETE' });
+      setData((d) => d && { ...d, checkin: null, user: { ...d.user, checkedIn: false, checkedInAt: null } });
+      setUndo({ ask: false, busy: false, error: '' });
+      onChanged?.();
+    } catch (e) {
+      setUndo({ ask: true, busy: false, error: e.message || 'Could not undo the check-in.' });
+    }
+  }
   const guests = [...(u.adults || []).map((m) => ({ ...m, kind: cap(m.relationship) })), ...(u.kids || []).map((m, i) => ({ ...m, kind: `Child ${i + 1}` }))];
 
   return (
@@ -175,6 +188,20 @@ export default function ViewDialog({ user: row, call, onClose }) {
               <Row label="Checked in">{formatTime(c.scannedAt)}</Row>
               <Row label="Gate / device">{c.deviceName || c.deviceId}</Row>
               <Row label="Verified by">{c.verifiedBy || null}</Row>
+              <div className="py-2">
+                {!undo.ask ? (
+                  <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => setUndo({ ask: true, busy: false, error: '' })}>Undo check-in</Button>
+                ) : (
+                  <div className="rounded-xl bg-warn-50 p-3 text-sm text-ink-700">
+                    <p>Remove this check-in? <strong>{u.fullName}</strong> will show as <em>Not arrived</em> and the pass can be scanned in again.</p>
+                    {undo.error && <p role="alert" className="mt-1 text-danger-600">{undo.error}</p>}
+                    <div className="mt-2 flex gap-2">
+                      <Button variant="danger" size="sm" loading={undo.busy} disabled={undo.busy} onClick={undoCheckin}>Undo check-in</Button>
+                      <Button variant="secondary" size="sm" disabled={undo.busy} onClick={() => setUndo({ ask: false, busy: false, error: '' })}>Keep</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </>
           ) : <Row label="Checked in">Not yet</Row>}
         </Section>

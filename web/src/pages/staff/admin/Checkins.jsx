@@ -1,17 +1,19 @@
 // Admin "Check-ins" tab: KPI strip, devices table, recent check-ins and duplicate scans side by side.
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Copy as CopyIcon, ListChecks, MonitorSmartphone, UserCheck } from 'lucide-react';
-import { Avatar, Badge, cx } from '../../../components/ui.jsx';
+import { AlertTriangle, CheckCircle2, Copy as CopyIcon, ListChecks, MonitorSmartphone, Trash2, UserCheck } from 'lucide-react';
+import ClearCheckinsDialog from './ClearCheckinsDialog.jsx';
+import { Avatar, Badge, Button, cx } from '../../../components/ui.jsx';
 import { EmptyState, Panel, StatTile } from '../adminKit.jsx';
 import { Skeleton, formatTime, timeAgo, toMs, useNow } from '../shared.jsx';
 import { Bar, EntriesTable, ErrorBlock, fmt, tableTd, tableTh } from './common.jsx';
 
 const STALE_MS = 5 * 60 * 1000;
 
-export default function Checkins({ stats, call }) {
+export default function Checkins({ stats, call, onChanged }) {
   const now = useNow();
   const [dups, setDups] = useState(null);
   const [dupError, setDupError] = useState('');
+  const [clearing, setClearing] = useState(false);
 
   const loadDups = useCallback(() => {
     call('/admin/duplicates')
@@ -105,7 +107,10 @@ export default function Checkins({ stats, call }) {
       </div>
 
       <div className="sm:col-span-3 xl:col-span-6">
-        <Panel title="Recent check-ins" description="Latest admissions across all gates" icon={ListChecks} bodyClassName="p-0">
+        <Panel title="Recent check-ins" description="Latest admissions across all gates" icon={ListChecks} bodyClassName="p-0"
+          actions={stats?.checkedIn > 0 && (
+            <Button variant="secondary" size="sm" icon={Trash2} onClick={() => setClearing(true)} title="Remove every check-in, e.g. test scans before the event">Clear all</Button>
+          )}>
           <EntriesTable items={stats?.recent || []} loading={!stats} rows={20} compact />
         </Panel>
       </div>
@@ -146,6 +151,7 @@ export default function Checkins({ stats, call }) {
           )}
         </Panel>
       </div>
+      {clearing && <ClearCheckinsDialog count={stats?.checkedIn || 0} call={call} onCleared={() => { onChanged?.(); loadDups(); }} onClose={() => setClearing(false)} />}
     </div>
   );
 }

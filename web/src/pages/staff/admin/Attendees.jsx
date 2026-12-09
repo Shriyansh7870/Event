@@ -269,7 +269,7 @@ export default function Attendees({ call, stats, onChanged, exportCsv, exporting
         )}
       </Panel>
       {cancelUser && <CancelDialog user={cancelUser} call={call} onCancelled={patchUser} onClose={() => setCancelUser(null)} />}
-      {viewUser && <ViewDialog user={viewUser} call={call} onClose={() => setViewUser(null)} />}
+      {viewUser && <ViewDialog user={viewUser} call={call} onChanged={() => { setReload((r) => r + 1); onChanged(); }} onClose={() => setViewUser(null)} />}
       {review && <ApprovalDialog user={review.user} decision={review.decision} call={call} onDone={patchUser} onSent={markSent} onClose={() => setReview(null)} />}
       {deleteUser && <DeleteDialog user={deleteUser} call={call} onDeleted={() => { setReload((r) => r + 1); onChanged(); }} onClose={() => setDeleteUser(null)} />}
       {importing && <ImportSentDialog call={call} onImported={() => setReload((r) => r + 1)} onClose={() => setImporting(false)} />}

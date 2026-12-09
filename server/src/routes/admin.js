@@ -229,6 +229,37 @@ router.delete('/users/:id', async (req, res) => {
   res.json({ deleted: deletedCount });
 });
 
+/** Deletes check-ins (first entries and repeat scans) and takes them off the gate devices' counters. */
+async function removeCheckins(filter) {
+  const list = await Checkin.find(filter, { deviceId: 1 }).lean();
+  if (!list.length) return 0;
+  const { deletedCount } = await Checkin.deleteMany({ _id: { $in: list.map((c) => c._id) } });
+  const perDevice = new Map();
+  for (const c of list) perDevice.set(c.deviceId, (perDevice.get(c.deviceId) || 0) + 1);
+  await Promise.all([...perDevice].map(([id, n]) => Device.updateOne({ _id: id }, { $inc: { count: -n } })));
+  await Device.updateMany({ count: { $lt: 0 } }, { $set: { count: 0 } });
+  return deletedCount;
+}
+
+// Undo a gate check-in (e.g. a test scan): the pass shows "Not arrived" again and can be scanned in.
+// Gate phones drop it at their next sync.
+router.delete('/users/:id/checkins', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  const user = await User.findById(req.params.id, { fullName: 1 }).lean();
+  if (!user) throw new HttpError(404, 'User not found');
+  const removed = await removeCheckins({ userId: user._id });
+  console.log(`[admin] ${req.staff?.username || 'admin'} undid the check-in of ${user.fullName} (${removed} scans)`);
+  res.json({ removed });
+});
+
+// Clears every check-in, for test scans before the event. The caller must send confirm: "CLEAR".
+router.post('/checkins/clear', async (req, res) => {
+  if (req.body?.confirm !== 'CLEAR') throw new HttpError(400, 'Type CLEAR to confirm', 'confirm');
+  const removed = await removeCheckins({});
+  console.log(`[admin] ${req.staff?.username || 'admin'} cleared all check-ins (${removed} scans)`);
+  res.json({ removed });
+});
+
 // Approve or reject a self-registration. A main registrant's decision applies to their guests too.
 router.post('/users/:id/approval', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');

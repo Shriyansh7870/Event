@@ -81,7 +81,7 @@ function VerifyScreen({ session }) {
 
   const show = useCallback((r) => {
     setResult(r);
-    const tone = r.kind === 'valid' || r.kind === 'unlisted' ? 'success' : r.kind === 'already' ? 'warn' : 'error';
+    const tone = r.kind === 'valid' ? 'success' : r.kind === 'already' ? 'warn' : 'error';
     feedback(tone, { sound: readSound() });
     setAnnounce(`${KINDS[r.kind].title}. ${r.person?.fullName || ''}`);
   }, []);
@@ -111,6 +111,8 @@ function VerifyScreen({ session }) {
     let code = text.toUpperCase().replace(/\s+/g, '');
     // Accept "TFX-7K3Q9X", "tfx7k3q9x" or just "7K3Q9X" (legacy QRP- codes still work).
     if (!/^(TFX|QRP)-/.test(code)) code = `TFX-${code.replace(/^(TFX|QRP)-?/, '')}`;
+    // Anything else (a name, random letters, a phone number) is not a pass code.
+    if (!PASS_CODE_RE.test(code)) { show({ kind: 'badcode', code: text.toUpperCase() }); return; }
     const user = await findUserByCode(code);
     if (!user) show({ kind: 'notfound', code });
     else show({ ...(await classify(user, null)), manual: true });
@@ -338,14 +340,18 @@ function SetupCard({ online, sync }) {
 const approved = (u) => !u.approval || u.approval === 'approved'; // older cached lists have no approval field
 const KINDS = {
   valid: { title: 'Valid pass', icon: Check, bg: 'bg-success-600', fg: 'text-white' },
-  unlisted: { title: 'Valid pass', icon: ShieldCheck, bg: 'bg-brand-700', fg: 'text-white' },
+  unlisted: { title: 'Not in this phone\'s list', icon: ShieldCheck, bg: 'bg-danger-600', fg: 'text-white' },
   already: { title: 'Already checked in', icon: AlertTriangle, bg: 'bg-warn-500', fg: 'text-ink-900' },
   cancelled: { title: 'Pass cancelled', icon: Ban, bg: 'bg-danger-600', fg: 'text-white' },
   rejected: { title: 'Registration rejected', icon: Ban, bg: 'bg-danger-600', fg: 'text-white' },
   unapproved: { title: 'Not approved yet', icon: AlertTriangle, bg: 'bg-warn-500', fg: 'text-ink-900' },
   invalid: { title: 'Invalid pass', icon: XCircle, bg: 'bg-danger-600', fg: 'text-white' },
   notfound: { title: 'Code not found', icon: SearchX, bg: 'bg-danger-600', fg: 'text-white' },
+  badcode: { title: 'Not a pass code', icon: XCircle, bg: 'bg-danger-600', fg: 'text-white' },
 };
+
+// TFX- and 6 characters from the pass-code alphabet (no 0/O/1/I); legacy QRP- codes are letters and digits.
+const PASS_CODE_RE = /^(TFX-[2-9A-HJ-NP-Z]{6}|QRP-[A-Z0-9]{4,12})$/;
 
 function ResultSheet({ result, onClose, onConfirm, busy, userCount }) {
   const k = KINDS[result.kind];
@@ -366,15 +372,17 @@ function ResultSheet({ result, onClose, onConfirm, busy, userCount }) {
 
   let subtitle = null;
   if (result.kind === 'valid') subtitle = 'Not checked in yet';
-  if (result.kind === 'unlisted') subtitle = 'Signature verified · not in downloaded list (registered recently)';
+  if (result.kind === 'unlisted') subtitle = 'Do not admit yet. The pass is genuine but not in this phone\'s list: it may have been deleted, or approved after the last sync. Tap Sync now and scan again.';
   if (result.kind === 'already') subtitle = 'This person has already entered';
   if (result.kind === 'cancelled') subtitle = 'Do not admit. Send to the help desk.';
   if (result.kind === 'rejected') subtitle = 'Do not admit. This registration was rejected.';
   if (result.kind === 'unapproved') subtitle = 'Waiting for admin approval. Send to the help desk, or sync after it is approved.';
   if (result.kind === 'invalid') subtitle = reasonText[result.reason] || 'This QR code could not be verified.';
+  if (result.kind === 'badcode') subtitle = `"${result.code}" is not a pass code. Codes look like TFX-7K3Q9X.`;
   if (result.kind === 'notfound') subtitle = `No attendee with code ${result.code} among ${userCount.toLocaleString()} downloaded. Check the code or sync.`;
 
-  const canAdmit = result.kind === 'valid' || result.kind === 'unlisted';
+  const canAdmit = result.kind === 'valid';
+  const [syncing, setSyncing] = useState(false);
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="result-title"
@@ -451,6 +459,12 @@ function ResultSheet({ result, onClose, onConfirm, busy, userCount }) {
             )}
             {!canAdmit && result.kind !== 'already' && (
               <DarkButton ref={primaryRef} onClick={onClose}>Scan next</DarkButton>
+            )}
+            {result.kind === 'unlisted' && (
+              <Button variant="secondary" className="h-13 rounded-2xl" loading={syncing} disabled={syncing}
+                onClick={async () => { setSyncing(true); await syncNow(); setSyncing(false); onClose(); }}>
+                Sync now, then scan again
+              </Button>
             )}
           </div>
         </div>

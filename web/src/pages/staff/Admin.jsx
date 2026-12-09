@@ -181,7 +181,7 @@ function Dashboard({ session }) {
             )}
             {tab === 'declined' && <NotAttending call={call} />}
             {tab === 'employees' && <Employees call={call} />}
-            {tab === 'checkins' && <Checkins stats={stats} call={call} />}
+            {tab === 'checkins' && <Checkins stats={stats} call={call} onChanged={loadStats} />}
             {tab === 'staff' && <StaffTab call={call} focusSignal={staffFocus} />}
             {bulkOpened && (
               <div hidden={tab !== 'bulk'}>
