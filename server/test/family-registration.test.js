@@ -123,13 +123,13 @@ test('family registrations, legacy index migration, lookup, and staff passwords'
     assert.equal(legacy.status, 201);
     assert.equal((await post('/pass/lookup', { email: 'legacy@example.com', phone: '9876543213' })).status, 200);
     assert.equal((await post('/register', { fullName: 'Other Person', phone: '9876543214', email: 'legacy@example.com' })).status, 409);
-    assert.equal((await post('/admin/staff', { username: 'gate-default' }, token)).status, 201);
-    assert.equal((await post('/staff/login', { username: 'gate-default', password: 'Test123' })).status, 200);
-    const stored = await Staff.findOne({ username: 'gate-default' }).lean();
+    assert.equal((await post('/admin/staff', { name: 'Gate Default', phone: '9800000001' }, token)).status, 201);
+    assert.equal((await post('/staff/login', { phone: '9800000001', password: 'Test123' })).status, 200);
+    const stored = await Staff.findOne({ username: '9800000001' }).lean();
     assert.notEqual(stored.passwordHash, 'Test123');
-    assert.equal((await post('/admin/staff', { username: 'gate-custom', password: 'Custom456' }, token)).status, 201);
-    assert.equal((await post('/staff/login', { username: 'gate-custom', password: 'Custom456' })).status, 200);
-    assert.equal((await post('/admin/staff', { username: 'gate-short', password: 'bad' }, token)).status, 400);
+    assert.equal((await post('/admin/staff', { name: 'Gate Custom', phone: '+91 98000 00002', password: 'Custom456' }, token)).status, 201);
+    assert.equal((await post('/staff/login', { phone: '9800000002', password: 'Custom456' })).status, 200);
+    assert.equal((await post('/admin/staff', { name: 'Gate Short', phone: '9800000003', password: 'bad' }, token)).status, 400);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await disconnectDB();

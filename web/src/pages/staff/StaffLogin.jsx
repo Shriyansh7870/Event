@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  AlertCircle, ArrowLeft, ArrowRight, BarChart3, CheckCircle2, Eye, EyeOff, KeyRound, LayoutDashboard, Lock, LogOut,
-  MonitorSmartphone, RefreshCw, ScanLine, User, WifiOff,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, CheckCircle2, Eye, EyeOff, KeyRound, LayoutDashboard, Lock, LogOut, MonitorSmartphone, Phone, RefreshCw, ScanLine, WifiOff } from 'lucide-react';
 import { api, ApiError, staffSession } from '../../lib/api.js';
 import { getMeta, setMeta } from '../../lib/offlineDb.js';
 import { clearSyncError } from '../../lib/sync.js';
@@ -180,13 +177,14 @@ function LoginStep({ onDone }) {
 
   async function submit(e) {
     e.preventDefault();
-    if (!username.trim()) { setError('Enter your username.'); setErrField('username'); userRef.current?.focus(); return; }
+    if (!username.trim()) { setError('Enter your mobile number.'); setErrField('username'); userRef.current?.focus(); return; }
     if (!password) { setError('Enter your password.'); setErrField('password'); pwRef.current?.focus(); return; }
     setLoading(true);
     setError('');
     setErrField(null);
     try {
-      const res = await api('/staff/login', { method: 'POST', body: { username: username.trim(), password } });
+      // Mobile number; the main admin account can still use its username.
+      const res = await api('/staff/login', { method: 'POST', body: { phone: username.trim(), password } });
       staffSession.set({ token: res.token, staff: res.staff, at: Date.now() });
       clearSyncError();
       onDone(staffSession.get());
@@ -194,7 +192,7 @@ function LoginStep({ onDone }) {
       if (err instanceof ApiError && err.status === 0) setError('No internet connection. Signing in needs to reach the server once.');
       else if (err instanceof ApiError && err.status === 429) setError('Too many attempts. Please wait a minute and try again.');
       else if (err instanceof ApiError && (err.status === 401 || err.status === 400)) {
-        setError('Incorrect username or password.');
+        setError('Incorrect mobile number or password.');
         setErrField('password');
         setPassword('');
         pwRef.current?.focus();
@@ -207,7 +205,7 @@ function LoginStep({ onDone }) {
   return (
     <>
       <h1 className="text-3xl font-extrabold tracking-tight text-ink-900">Welcome back</h1>
-      <p className="mt-2 text-ink-500">Sign in with the staff account your event admin gave you.</p>
+      <p className="mt-2 text-ink-500">Sign in with your mobile number and the password your event admin gave you.</p>
 
       {!online && (
         <div role="alert" className="mt-6 flex gap-3 rounded-2xl bg-ink-900 text-white p-4 text-sm">
@@ -221,11 +219,11 @@ function LoginStep({ onDone }) {
 
       <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
         <div>
-          <label htmlFor="username" className="block text-sm font-semibold text-ink-700 mb-1.5">Username</label>
+          <label htmlFor="username" className="block text-sm font-semibold text-ink-700 mb-1.5">Mobile number</label>
           <Input
-            ref={userRef} id="username" icon={User} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            ref={userRef} id="username" icon={Phone} type="text" inputMode="tel" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
             value={username} onChange={(e) => { setUsername(e.target.value); if (errField === 'username') { setError(''); setErrField(null); } }}
-            placeholder="e.g. gate1" error={errField === 'username'} aria-invalid={errField === 'username' || undefined}
+            placeholder="10-digit mobile number" error={errField === 'username'} aria-invalid={errField === 'username' || undefined}
             className="h-12 text-base sm:text-sm"
           />
         </div>

@@ -182,7 +182,7 @@ function Dashboard({ session }) {
             {tab === 'declined' && <NotAttending call={call} />}
             {tab === 'employees' && <Employees call={call} />}
             {tab === 'checkins' && <Checkins stats={stats} call={call} onChanged={loadStats} />}
-            {tab === 'staff' && <StaffTab call={call} focusSignal={staffFocus} />}
+            {tab === 'staff' && <StaffTab call={call} focusSignal={staffFocus} me={session.staff} />}
             {bulkOpened && (
               <div hidden={tab !== 'bulk'}>
                 <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}>

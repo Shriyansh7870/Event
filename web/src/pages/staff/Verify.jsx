@@ -54,7 +54,7 @@ function VerifyScreen({ session }) {
   useEffect(() => startAutoSync(), []);
 
   const hasSnapshot = !!meta?.lastSnapshotAt;
-  const staffName = session.staff?.username || session.staff?.name || '';
+  const staffName = session.staff?.name || session.staff?.username || ''; // shown on check-ins as "verified by"
 
   // ---------- evaluation ----------
   const classify = useCallback(async (user, token) => {

@@ -7,7 +7,7 @@ import { HttpError } from '../lib/errors.js';
 import { toCheckin, toPublicUser } from '../lib/serialize.js';
 import { escapeRegex, normalizePhone } from '../lib/validate.js';
 import { firstCheckinMap, firstCheckinFor } from '../lib/checkins.js';
-import { requireStaff, requireRole } from '../middleware/auth.js';
+import { requireStaff, requireRole, forgetStaff } from '../middleware/auth.js';
 import { toStaff } from './staff.js';
 import bulkRoutes from './bulk.js';
 import whatsappRoutes from './whatsapp.js';
@@ -449,27 +449,44 @@ router.get('/export.csv', async (req, res) => {
 });
 
 router.get('/staff', async (_req, res) => {
-  const items = await Staff.find({}, { passwordHash: 0 }).sort({ createdAt: 1 }).lean();
+  const items = await Staff.find({ disabled: { $ne: true } }, { passwordHash: 0 }).sort({ createdAt: 1 }).lean();
   res.json({ items: items.map(toStaff) });
 });
 
+// New staff sign in with their mobile number, which is also their username.
 router.post('/staff', async (req, res) => {
-  const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+  const phone = typeof req.body?.phone === 'string' || typeof req.body?.phone === 'number' ? String(req.body.phone).replace(/\D/g, '').slice(-10) : '';
   const password = req.body?.password === undefined ? 'Test123' : (typeof req.body.password === 'string' ? req.body.password : '');
-  const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
   const role = req.body?.role ?? 'verifier';
-  if (!/^[a-z0-9._-]{3,32}$/.test(username)) throw new HttpError(400, 'Username must be 3–32 characters (a-z, 0-9, . _ -)', 'username');
+  if (name.length < 2) throw new HttpError(400, 'Enter the name', 'name');
+  if (!/^[6-9]\d{9}$/.test(phone)) throw new HttpError(400, 'Enter a valid 10-digit mobile number', 'phone');
   if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters', 'password');
   if (!['admin', 'verifier'].includes(role)) throw new HttpError(400, 'role must be admin or verifier', 'role');
-  if (await Staff.exists({ username })) throw new HttpError(409, 'Username already exists', 'username');
+  if (await Staff.exists({ username: phone, disabled: { $ne: true } })) throw new HttpError(409, 'This mobile number already has a login', 'phone');
 
   try {
-    const staff = await Staff.create({ username, name, role, passwordHash: await bcrypt.hash(password, 10) });
+    const staff = await Staff.create({ username: phone, phone, name, role, passwordHash: await bcrypt.hash(password, 10) });
     res.status(201).json({ staff: toStaff(staff) });
   } catch (err) {
-    if (err?.code === 11000) throw new HttpError(409, 'Username already exists', 'username');
+    if (err?.code === 11000) throw new HttpError(409, 'This mobile number already has a login', 'phone');
     throw err;
   }
+});
+
+// Removes a login (e.g. the old gate1, gate2). It stops working at once, also on phones already signed in.
+router.delete('/staff/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Staff not found');
+  const staff = await Staff.findOne({ _id: req.params.id, disabled: { $ne: true } }).lean();
+  if (!staff) throw new HttpError(404, 'Staff not found');
+  if (String(staff._id) === String(req.staff?.id)) throw new HttpError(409, 'You cannot delete your own login');
+  if (staff.role === 'admin' && (await Staff.countDocuments({ role: 'admin', disabled: { $ne: true } })) <= 1) {
+    throw new HttpError(409, 'Keep at least one admin login');
+  }
+  await Staff.updateOne({ _id: staff._id }, { $set: { disabled: true, username: `deleted-${staff._id}` } });
+  forgetStaff(staff._id);
+  console.log(`[admin] ${req.staff?.username || 'admin'} deleted the login of ${staff.name || staff.username} (${staff.username})`);
+  res.json({ deleted: true });
 });
 
 export default router;
